@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Overread settings</title>
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="ui.css" />
+  </head>
+  <body>
+    <main class="wrap">
+      <header class="masthead">
+        <img src="icon.svg" alt="" width="44" height="44" />
+        <div>
+          <h1>Overread</h1>
+          <p class="lede">Select text on any page and have it read aloud.</p>
+        </div>
+      </header>
+
+      <section class="card" aria-labelledby="read-h">
+        <h2 id="read-h">Read something now</h2>
+        <label class="field">
+          <span class="label">Paste text</span>
+          <textarea
+            id="paste"
+            rows="5"
+            placeholder="Paste an article, email or notes…"
+          ></textarea>
+        </label>
+        <div class="row">
+          <button class="btn primary" id="read-paste" type="button">
+            Read aloud
+          </button>
+          <button class="btn" id="open-pdf" type="button">Open a PDF…</button>
+          <span
+            class="msg"
+            id="paste-msg"
+            role="status"
+            aria-live="polite"
+          ></span>
+        </div>
+      </section>
+
+      <form class="card" id="form" aria-labelledby="set-h" novalidate>
+        <h2 id="set-h">Settings</h2>
+
+        <fieldset>
+          <legend>OpenAI API key</legend>
+          <label class="field">
+            <span class="label"
+              >API key
+              <span class="badge" id="key-badge" hidden>Key saved</span></span
+            >
+            <input
+              id="key"
+              type="password"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="sk-…"
+            />
+            <span class="hint" id="key-hint"
+              >Leave blank to keep your saved key.</span
+            >
+          </label>
+          <label class="check">
+            <input id="remember" type="checkbox" />
+            <span
+              ><strong>Remember key on this device</strong><br />
+              <span class="hint"
+                >Otherwise it is kept only until the browser closes.</span
+              ></span
+            >
+          </label>
+          <div class="row">
+            <button class="btn danger" id="forget" type="button">
+              Forget key
+            </button>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Voice</legend>
+          <div class="grid2">
+            <label class="field">
+              <span class="label">Voice</span>
+              <select id="voice">
+                <option value="alloy">Alloy</option>
+                <option value="ash">Ash</option>
+                <option value="ballad">Ballad</option>
+                <option value="coral">Coral</option>
+                <option value="echo">Echo</option>
+                <option value="sage">Sage</option>
+                <option value="shimmer">Shimmer</option>
+                <option value="verse">Verse</option>
+                <option value="marin">Marin</option>
+                <option value="cedar">Cedar</option>
+              </select>
+            </label>
+            <label class="field">
+              <span class="label">Model</span>
+              <select id="model">
+                <option value="gpt-realtime-2.1-mini">
+                  gpt-realtime-2.1-mini · lower cost
+                </option>
+                <option value="gpt-realtime-2.1">
+                  gpt-realtime-2.1 · higher quality
+                </option>
+              </select>
+            </label>
+          </div>
+          <label class="field">
+            <span class="label">Reading instructions</span>
+            <textarea
+              id="instructions"
+              rows="3"
+              placeholder="e.g. Calm, even pace. Skip citations in brackets."
+            ></textarea>
+          </label>
+          <label class="field">
+            <span class="label"
+              >Default speed
+              <output id="speed-out" for="speed">1×</output></span
+            >
+            <input
+              id="speed"
+              type="range"
+              min="0.75"
+              max="7"
+              step="0.25"
+              value="1"
+            />
+            <span class="ticks" aria-hidden="true"
+              ><span>0.75×</span><span>7×</span></span
+            >
+          </label>
+          <label class="check">
+            <input id="follow" type="checkbox" />
+            <span
+              ><strong>Follow along</strong><br /><span class="hint"
+                >Scroll the page and highlight the passage being read.</span
+              ></span
+            >
+          </label>
+          <label class="check">
+            <input id="precise" type="checkbox" />
+            <span
+              ><strong>Precise word tracking</strong><br /><span class="hint"
+                >Sends the generated audio back to OpenAI for transcription to
+                time highlights more accurately. Adds cost. Uses Whisper word
+                timestamps until February 26, 2027, then falls back to
+                estimates.</span
+              ></span
+            >
+          </label>
+        </fieldset>
+
+        <fieldset class="privacy">
+          <legend>Privacy and cost</legend>
+          <ul>
+            <li>
+              <strong>What is sent.</strong> The current article or selection,
+              the upcoming passages queued after it, and your reading
+              instructions are sent to OpenAI to generate speech.
+            </li>
+            <li>
+              <strong>Precise tracking.</strong> If enabled, the generated audio
+              is also sent to OpenAI for transcription.
+            </li>
+            <li>
+              <strong>Your key.</strong> A remembered key is encrypted in your
+              local browser profile. That protects it from casual inspection,
+              but anyone or any software with access to this profile may still
+              be able to recover it.
+            </li>
+            <li>
+              <strong>Charges.</strong> Requests are billed to your OpenAI
+              account at their API rates. Overread adds no fees.
+            </li>
+            <li>
+              <strong>AI voice.</strong> The voice you hear is AI-generated, not
+              a human reader, and may mispronounce or misread text.
+            </li>
+          </ul>
+          <label class="check consent">
+            <input id="consent" type="checkbox" />
+            <span
+              ><strong>I understand and agree</strong> to send this content to
+              OpenAI and pay the resulting API charges.</span
+            >
+          </label>
+        </fieldset>
+
+        <div class="actions">
+          <span class="msg" id="msg" role="status" aria-live="polite"></span>
+          <button class="btn" type="button" id="clear-cache">
+            Clear audio cache
+          </button>
+          <button class="btn primary" id="save" type="submit">
+            Save settings
+          </button>
+        </div>
+      </form>
+    </main>
+    <script src="options.js"></script>
+  </body>
+</html>

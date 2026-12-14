@@ -1,0 +1,179 @@
+import { chromium } from "playwright";
+import { resolve } from "node:path";
+import assert from "node:assert/strict";
+import { PDFDocument } from "pdf-lib";
+import { mkdtemp, cp, readFile, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+const dir = await mkdtemp(resolve(tmpdir(), "overread-test-"));
+await cp(resolve("dist"), dir, { recursive: true });
+const manifest = JSON.parse(await readFile(dir + "/manifest.json"));
+manifest.host_permissions.push("https://fixture.invalid/*");
+await writeFile(dir + "/manifest.json", JSON.stringify(manifest));
+const ctx = await chromium.launchPersistentContext("", {
+  channel: "chromium",
+  executablePath: process.env.CHROMIUM,
+  headless: true,
+  args: ["--disable-extensions-except=" + dir, "--load-extension=" + dir],
+});
+try {
+  const sw =
+    ctx.serviceWorkers()[0] ||
+    (await ctx.waitForEvent("serviceworker", { timeout: 8000 }));
+  const root =
+    new URL(sw.url()).origin === "null"
+      ? sw.url().replace("background.js", "")
+      : new URL(sw.url()).origin + "/";
+  const p = await ctx.newPage();
+  ctx.on("page", (page) =>
+    page.on("pageerror", (e) => console.error(e.message)),
+  );
+  await p.goto(root + "options.html");
+  await p.waitForTimeout(300);
+  await p.fill("#key", process.env.OPENAI_API_KEY || "sk-test-only");
+  await p.check("#consent");
+  await p.check("#remember");
+  await p.click("#save");
+  await p.waitForFunction(
+    () => document.querySelector("#msg").textContent.includes("Saved"),
+    null,
+    { timeout: 3500 },
+  );
+  assert(
+    await p.evaluate(async () => {
+      await chrome.storage.session.remove("token");
+      return (await chrome.runtime.sendMessage({ action: "options" }))
+        .keyPresent;
+    }),
+  );
+  console.log("Options and encrypted key round trip OK");
+  const article = await ctx.newPage();
+  await article.route("https://fixture.invalid/", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: "<nav>Skip navigation</nav><article><h1>Chapter one</h1><p>The lake was quiet.</p><aside>Ignore this</aside><p>We walked home.</p></article>",
+    }),
+  );
+  await article.goto("https://fixture.invalid/");
+  const texts = await sw.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ url: "https://fixture.invalid/*" });
+    const target = { tabId: tab.id };
+    await chrome.scripting.executeScript({
+      target,
+      files: ["player.js", "content.js"],
+    });
+    const [result] = await chrome.scripting.executeScript({
+      target,
+      func: async () => {
+        const parts = [];
+        chrome.runtime.sendMessage = async (m) => {
+          if (m.action === "start") parts.push(m.parts.join(" "));
+          return { ok: true };
+        };
+        await globalThis.startOverread();
+        const p = document.querySelector("p");
+        getSelection().selectAllChildren(p);
+        document.documentElement.lastElementChild.remove();
+        await globalThis.startOverread();
+        return parts;
+      },
+    });
+    return result.result;
+  });
+  assert.deepEqual(texts, [
+    "Chapter one The lake was quiet. We walked home.",
+    "The lake was quiet.",
+  ]);
+  console.log("Web article and selection extraction OK");
+  const r = await ctx.newPage();
+  await r.goto(root + "reader.html");
+  const pdf = await PDFDocument.create();
+  pdf.addPage().drawText("A short sentence on the first page.");
+  await r.setInputFiles("#file", {
+    name: "sample.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from(await pdf.save()),
+  });
+  await r.waitForSelector("[data-read]", { timeout: 6000 }).catch(async (e) => {
+    console.log(await r.innerText("#status"));
+    throw e;
+  });
+  await r.click("#pen");
+  const box = await r.locator("canvas").first().boundingBox();
+  await r.mouse.move(box.x + 100, box.y + 100);
+  await r.mouse.down();
+  await r.mouse.move(box.x + 180, box.y + 160);
+  await r.mouse.up();
+  assert(await r.isEnabled("#undo"));
+  await r.click("#undo");
+  await r.click("#redo");
+  const downloading = r.waitForEvent("download", { timeout: 6000 });
+  await r.click("#download");
+  const file = await downloading;
+  assert.equal(await file.failure(), null);
+  console.log("PDF text, pen, undo, redo and export OK");
+  if (process.env.OPENAI_API_KEY) {
+    const tab = ctx.waitForEvent("page", { timeout: 5000 });
+    await p.fill(
+      "#paste",
+      "The lake was quiet. Why was the gate open? A fox ran across the path.\n\nThe sun came out and the sky turned blue.",
+    );
+    await p.click("#read-paste");
+    const reader = await tab;
+    await reader.waitForLoadState();
+    const state = () =>
+      reader.evaluate(
+        () =>
+          new Promise((resolve) => {
+            const listener = (m) => {
+              if (m.state) {
+                chrome.runtime.onMessage.removeListener(listener);
+                resolve(m.state);
+              }
+            };
+            chrome.runtime.onMessage.addListener(listener);
+            setTimeout(() => resolve(null), 2500);
+          }),
+      );
+    let next;
+    for (let i = 0; i < 30; i++) {
+      next = await state();
+      if (!next || next.error || next.elapsed > 0.15) break;
+    }
+    console.log("Playback", next?.status, next?.elapsed, next?.error);
+    assert(next?.elapsed > 0);
+    assert(await reader.evaluate(() => CSS.highlights.has("overread-word")));
+    const control = (command, value) =>
+      reader.evaluate(
+        ([command, value]) =>
+          chrome.runtime.sendMessage({ action: "control", command, value }),
+        [command, value],
+      );
+    await control("toggle");
+    await control("speed", 1.5);
+    await control("seek", 0.5);
+    await reader.waitForTimeout(300);
+    next = await state();
+    assert(
+      !next.playing &&
+        next.speed === 1.5 &&
+        Math.abs(next.progress - 0.5) < 0.03,
+    );
+    await control("toggle");
+    await reader.waitForTimeout(400);
+    assert((await state()).progress > 0.5);
+    await control("passage", 1);
+    for (let i = 0; i < 20; i++) {
+      next = await state();
+      if (next?.index === 1 && next.elapsed && next.status === "Reading") break;
+    }
+    assert(next.index === 1 && next.status === "Reading");
+    await control("jump", -15);
+    await reader.waitForTimeout(200);
+    assert.equal((await state()).index, 0);
+    await control("stop");
+    console.log("Realtime play, pause, speed, seek, resume and stop OK");
+  }
+} finally {
+  await ctx.close();
+  await rm(dir, { recursive: true, force: true });
+}

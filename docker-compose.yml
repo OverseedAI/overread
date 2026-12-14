@@ -1,0 +1,8 @@
+services:
+  test:
+    image: node:24.22.1-bookworm-slim
+    network_mode: none
+    working_dir: /src
+    volumes:
+      - .:/src:ro
+    command: node --test test/*.test.js

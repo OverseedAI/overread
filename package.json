@@ -1,1 +1,17 @@
-{"name":"overread","private":true,"type":"module","version":"0.1.0","scripts":{"build":"node build.js","test":"node --test test/*.test.js"},"devDependencies":{"pdfjs-dist":"5.4.624","pdf-lib":"1.17.1","playwright":"1.56.1","sharp":"0.34.5"}}
+{
+  "name": "overread",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "scripts": {
+    "build": "node build.js",
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "5.4.624",
+    "playwright": "1.56.1",
+    "prettier": "3.6.2",
+    "sharp": "0.34.5"
+  }
+}

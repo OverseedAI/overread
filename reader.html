@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Overread reader</title>
+    <link rel="stylesheet" href="reader.css" />
+  </head>
+  <body>
+    <header>
+      <strong>Overread</strong
+      ><label class="button"
+        >Open PDF<input
+          id="file"
+          type="file"
+          accept="application/pdf,.pdf"
+          hidden /></label
+      ><button id="open-url" hidden>Open web PDF</button
+      ><button id="read" disabled>Read</button
+      ><button id="download" disabled>Download annotated PDF</button>
+    </header>
+    <main>
+      <section id="paste-panel">
+        <label for="paste">Or paste text to read</label
+        ><textarea id="paste" placeholder="Paste your text here…"></textarea
+        ><button id="show-text">Open text</button>
+      </section>
+      <nav id="tools" aria-label="Annotation tools" hidden>
+        <label>Ink <input id="color" type="color" value="#e5484d" /></label
+        ><label
+          >Width
+          <input id="width" type="range" min="1" max="12" value="3" /></label
+        ><button id="pen" aria-pressed="false">Pen</button
+        ><button id="eraser" aria-pressed="false">Eraser</button
+        ><button id="select" aria-pressed="true">Select text</button
+        ><button id="undo" disabled>Undo</button
+        ><button id="redo" disabled>Redo</button>
+      </nav>
+      <p id="status" role="status" aria-live="polite">
+        Open a PDF or paste some text to begin.
+      </p>
+      <article id="document" aria-label="Document"></article>
+    </main>
+    <script src="player.js"></script>
+    <script src="content.js"></script>
+    <script src="vendor/pdf-lib.min.js"></script>
+    <script type="module" src="reader.js"></script>
+  </body>
+</html>
