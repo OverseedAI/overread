@@ -207,3 +207,12 @@ body.popup {
   font-variant-numeric: tabular-nums;
   cursor: help;
 }
+.popup .voice-picker::picker(select) {
+  width: 292px;
+  font-size: 13px;
+  max-height: calc(100vh - 12px);
+}
+.popup .voice-picker option,
+.popup .voice-picker optgroup legend {
+  padding-block: 4px;
+}

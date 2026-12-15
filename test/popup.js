@@ -61,6 +61,20 @@ try {
   const options = await ctx.newPage();
   await options.goto(root + "options.html");
   await options.waitForTimeout(200);
+  const picker = options.locator("#voice");
+  await picker.click();
+  assert.deepEqual(await picker.locator("legend").allTextContents(), [
+    "Female",
+    "Male",
+  ]);
+  assert.equal(await picker.locator("option:visible").count(), 10);
+  await options.keyboard.press("Escape");
+  assert.equal(await picker.inputValue(), "marin");
+  await picker.click();
+  await picker.locator('option[value="ballad"]').click();
+  assert.equal(await picker.inputValue(), "ballad");
+  await picker.click();
+  await picker.locator('option[value="marin"]').click();
   await options.fill("#key", process.env.OPENAI_API_KEY || "offline");
   await options.click("#preview");
   assert.match(await options.innerText("#preview-msg"), /sharing/);
@@ -197,7 +211,9 @@ try {
   await article.evaluate(() => getSelection().removeAllRanges());
   console.log("Page and selection estimates OK");
   await p.selectOption("#speed", "1.5");
-  await p.selectOption("#voice", "cedar");
+  await p.setViewportSize({ width: 320, height: 240 });
+  await p.click("#voice");
+  await p.click('#voice option[value="cedar"]');
   await p.waitForTimeout(200);
   await p.close();
   p = await popup();

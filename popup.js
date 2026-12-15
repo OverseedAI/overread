@@ -1,3 +1,6 @@
+import { createVoicePicker } from "./voice-picker.js";
+
+createVoicePicker(document.getElementById("voice"));
 const $ = (id) => document.getElementById(id);
 const clock = (t) =>
   Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
@@ -46,7 +49,7 @@ function render(state) {
   $("duration").textContent = clock(state.duration);
   if (!dragging) $("seek").value = Math.round(state.progress * 1000);
   if (document.activeElement !== $("speed")) speed(state.speed);
-  if (document.activeElement !== $("voice")) $("voice").value = state.voice;
+  if (!$("voice").matches(":focus-within")) $("voice").value = state.voice;
 }
 function speed(rate) {
   const select = $("speed");

@@ -1,4 +1,7 @@
 import { estimate } from "./pricing.js";
+import { createVoicePicker } from "./voice-picker.js";
+
+createVoicePicker(document.getElementById("voice"));
 
 const modelChoices = document.querySelectorAll('input[name="model"]');
 const models = document.getElementById("form").elements.namedItem("model");
