@@ -62,16 +62,71 @@ try {
   await options.goto(root + "options.html");
   await options.waitForTimeout(200);
   await options.fill("#key", process.env.OPENAI_API_KEY || "offline");
+  await options.click("#preview");
+  assert.match(await options.innerText("#preview-msg"), /sharing/);
   await options.check("#consent");
+  async function sample() {
+    await options.click("#preview");
+    await options.waitForFunction(
+      () =>
+        document
+          .querySelector("#preview-msg")
+          .textContent.startsWith("Playing"),
+      null,
+      { timeout: 25000 },
+    );
+  }
+  if (process.env.OPENAI_API_KEY) {
+    await sample();
+    assert.equal(
+      await options.evaluate(
+        async () =>
+          (await chrome.runtime.sendMessage({ action: "options" })).keyPresent,
+      ),
+      false,
+    );
+    await options.click("#preview");
+    await sample();
+    await options.selectOption("#voice", "cedar");
+    assert.equal(await options.innerText("#preview"), "Preview voice");
+    await options.selectOption("#voice", "marin");
+  }
   await options.click("#save");
   await options.waitForFunction(() =>
     document.querySelector("#msg").textContent.includes("Saved"),
   );
+  if (process.env.OPENAI_API_KEY) {
+    await options.reload();
+    await options.waitForSelector("#key-badge");
+    await options.selectOption("#voice", "cedar");
+    await sample();
+    assert.equal(
+      await options.evaluate(
+        async () =>
+          (await chrome.runtime.sendMessage({ action: "options" })).voice,
+      ),
+      "marin",
+    );
+    console.log(
+      "New and stored key previews, playback, cancellation and unsaved settings OK",
+    );
+  }
   await options.close();
   await article.bringToFront();
   p = await popup();
   assert.equal(await p.innerText("#title"), "Morning on the lake");
   assert.match(await p.innerText("#read"), /Read this article/i);
+  await p.waitForSelector("#cost");
+  assert.match(await p.innerText("#cost"), /US\$0.01 · full article/);
+  await p.close();
+  await article.evaluate(() =>
+    getSelection().selectAllChildren(document.querySelector("p")),
+  );
+  p = await popup();
+  await p.waitForSelector("#cost");
+  assert.match(await p.innerText("#cost"), /selection/);
+  await article.evaluate(() => getSelection().removeAllRanges());
+  console.log("Page and selection estimates OK");
   await p.selectOption("#speed", "1.5");
   await p.selectOption("#voice", "cedar");
   await p.waitForTimeout(200);
@@ -103,6 +158,7 @@ try {
     await p.close();
     p = await popup();
     assert(await p.isVisible("#transport"));
+    assert.match(await p.innerText("#cost"), /full article/);
     await p.click("#forward");
     await p.waitForFunction(
       () => document.querySelector("#elapsed").textContent !== "0:00",

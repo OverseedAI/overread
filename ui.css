@@ -476,3 +476,23 @@ code {
     transition: none !important;
   }
 }
+/* Voice preview: sits under the voice and model pickers. */
+.preview-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: -2px 0 14px;
+}
+.preview-row .btn.sm {
+  white-space: nowrap;
+}
+.preview-msg {
+  font-size: 12px;
+  min-width: 0;
+}
+.preview-msg.ok {
+  color: var(--ok);
+}
+.preview-msg.err {
+  color: var(--danger);
+}

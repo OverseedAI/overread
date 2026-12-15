@@ -9,6 +9,12 @@ A standalone Manifest V3 extension for listening to articles, selected text, pas
 3. Open **Extension options**. Enter a dedicated OpenAI project key, pick a voice, review the data sharing notice and save. Start with Marin and gpt-realtime-2.1-mini.
 4. Click the toolbar icon and choose **Read this article**, or press Option+Shift+R on Mac (Alt+Shift+R elsewhere). Select a passage first to limit reading. The page context menu works too. For local PDFs and pasted text use the options page. For a direct web PDF URL ending in .pdf, click the extension and grant the requested site access to open it.
 
+## Voice previews and cost
+
+Choose a voice and model in Settings, review sharing and click **Preview voice** before saving. The sample uses a fixed sentence and the current delivery instructions. Generating a sample uses API credits. The Settings tab keeps up to 20 samples in memory for free replay.
+
+The toolbar estimates one complete reading of the article, selection or reader document locally. No page text goes to OpenAI for an estimate. The USD estimate uses [standard rates](https://developers.openai.com/api/docs/pricing), roughly 158 words per minute, four characters per text token, per-passage prompts, spoken output and optional Whisper tracking. Speed changes happen locally. Language, delivery, cache hits, retries and partial playback can change the final bill.
+
 ## Playback
 
 Drag the player by its header. Minimize it, scrub the timeline, jump 15 seconds, change passages or double-click a word on the page. Speed changes from 0.75× to 7× use local playback. Option/Alt+Shift+Up or Down adjusts speed by 0.05× if the shortcut is available. Manual scrolling temporarily suspends automatic following.

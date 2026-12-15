@@ -219,3 +219,94 @@
       if (k.textContent === "Alt") k.textContent = "Option";
   load();
 })();
+
+(() => {
+  const field = (id) => document.getElementById(id);
+  const button = field("preview"),
+    message = field("preview-msg");
+  const hint = message.textContent.trim();
+  const samples = new Map();
+  let active;
+  function stop(text = hint, error = false) {
+    if (active) {
+      active.controller.abort();
+      active.audio.pause();
+      if (active.url) URL.revokeObjectURL(active.url);
+      active = null;
+    }
+    button.textContent = "Preview voice";
+    message.textContent = text;
+    message.classList.toggle("err", error);
+  }
+  button.onclick = async () => {
+    if (active) return stop();
+    const key = field("key").value.trim();
+    if (!field("consent").checked)
+      return stop("Check the sharing agreement before previewing.", true);
+    const voice = field("voice").value,
+      model = field("model").value;
+    const instructions = field("instructions").value.trim().slice(0, 1000);
+    const id = JSON.stringify([model, voice, instructions]);
+    const job = (active = {
+      controller: new AbortController(),
+      audio: new Audio(),
+    });
+    button.textContent = "Stop";
+    message.classList.remove("err");
+    message.textContent = "Preparing sample…";
+    try {
+      let blob = samples.get(id);
+      if (!blob) {
+        const { authorize, narrate } = await import("./realtime.js");
+        const result = key
+          ? { secret: await authorize(key, { model, voice }) }
+          : await chrome.runtime.sendMessage({
+              action: "preview",
+              model,
+              voice,
+              consent: true,
+            });
+        if (job !== active) return;
+        if (!result?.secret)
+          throw Error(result?.error || "Could not authorize the preview.");
+        ({ blob } = await narrate(
+          result.secret,
+          { model, instructions },
+          "As the sun rose over the lake, the first ferry slipped quietly away from the dock.",
+          job.controller.signal,
+        ));
+        if (job !== active) return;
+        if (samples.size >= 20) samples.delete(samples.keys().next().value);
+        samples.set(id, blob);
+      }
+      job.url = URL.createObjectURL(blob);
+      job.audio.src = job.url;
+      job.audio.playbackRate = Number(field("speed").value);
+      job.audio.onended = () => {
+        if (job === active) stop("Replay this sample at no extra cost.");
+      };
+      await job.audio.play();
+      if (job === active)
+        message.textContent =
+          "Playing " +
+          field("voice").selectedOptions[0].textContent.trim() +
+          "…";
+    } catch (e) {
+      if (job === active) stop(e.message, true);
+    }
+  };
+  for (const id of ["voice", "model", "instructions", "key", "consent"])
+    field(id).addEventListener("input", () => {
+      if (id === "key" || id === "consent") samples.clear();
+      stop();
+    });
+  field("speed").addEventListener("input", () => {
+    if (active) active.audio.playbackRate = Number(field("speed").value);
+  });
+  for (const id of ["forget", "clear-cache", "save", "read-paste"])
+    field(id).addEventListener("click", () => {
+      if (id === "forget" || id === "clear-cache") samples.clear();
+      stop();
+    });
+  window.addEventListener("pagehide", () => stop());
+})();

@@ -1,3 +1,4 @@
+import { estimate } from "./pricing.js";
 import { authorize, models, voices } from "./realtime.js";
 const { session, local } = chrome.storage;
 local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
@@ -173,6 +174,28 @@ async function route(m, s) {
         state: current?.state,
       };
     }
+    if (m.action === "estimate") {
+      let stats;
+      if (tab.url?.startsWith(url("reader.html"))) {
+        stats = await chrome.runtime.sendMessage({
+          action: "measure",
+          tabId: tab.id,
+        });
+      } else {
+        if (!/^https?:/i.test(tab.url) || /\.pdf(?:$|[?#])/i.test(tab.url))
+          return {};
+        await chrome.scripting.executeScript({
+          target: { tabId: tab.id },
+          files: ["content.js"],
+        });
+        stats = await chrome.tabs.sendMessage(
+          tab.id,
+          { action: "measure" },
+          { frameId: 0 },
+        );
+      }
+      return { cost: estimate(stats, await prefs()) };
+    }
     if (m.action === "launch") return launch(tab, true);
     if (m.action === "control") {
       const { command, value } = m;
@@ -234,6 +257,12 @@ async function route(m, s) {
     return {};
   }
   if (options) {
+    if (m.action === "preview") {
+      if (!m.consent) throw Error("Review sharing before previewing.");
+      const token = await key();
+      if (!token) throw Error("Enter an API key to preview a voice.");
+      return { secret: await authorize(token, m) };
+    }
     if (m.action === "options")
       return { ...(await prefs()), keyPresent: !!(await key()) };
     if (m.action === "clear") await audio({ action: "clear" }).catch(() => {});
@@ -264,7 +293,7 @@ async function route(m, s) {
       return { setup: true };
     }
     await ensureAudio();
-    return audio({ ...m, id, settings });
+    return audio({ ...m, id, settings, cost: estimate(m.stats, settings) });
   }
   if (m.action === "control") {
     if (!(await chrome.offscreen.hasDocument())) return { expired: true };

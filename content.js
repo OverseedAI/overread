@@ -75,6 +75,24 @@
     flush();
     return result;
   }
+  function stats(groups) {
+    let words = 0,
+      chars = 0;
+    for (const group of groups) {
+      words += group.length;
+      for (const word of group) chars += word.text.length + 1;
+    }
+    return {
+      words,
+      chars,
+      passages: groups.length,
+      scope: !getSelection().isCollapsed
+        ? "selection"
+        : reader
+          ? "document"
+          : "full article",
+    };
+  }
   function wordRange(w) {
     const range = new Range();
     range.setStart(w.node, w.start);
@@ -139,6 +157,7 @@
   async function start(progress = 0) {
     const result = await rpc({
       action: "start",
+      stats: stats(parts),
       client,
       title: document.title,
       parts: parts.map((p) => p.map((w) => w.text).join(" ")),
@@ -210,6 +229,16 @@
     if (host) control("stop").catch(() => {});
   });
   chrome.runtime.onMessage.addListener((m, sender, reply) => {
+    if (m.action === "measure") {
+      if (!reader) {
+        reply(stats(extract()));
+        return;
+      }
+      chrome.tabs.getCurrent().then((tab) => {
+        if (tab.id === m.tabId) reply(stats(extract()));
+      });
+      return true;
+    }
     if (reader && m.action === "readerLaunch")
       chrome.tabs.getCurrent().then((tab) => {
         if (tab.id === m.tabId) globalThis.startOverread();

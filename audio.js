@@ -27,13 +27,14 @@ async function align(clip, text) {
   reader.readAsDataURL(clip.blob);
 }
 class Playback {
-  constructor({ client, id, title, parts, settings }) {
+  constructor({ client, id, title, parts, settings, cost }) {
     Object.assign(this, {
       client,
       id,
       title,
       parts,
       settings,
+      cost,
       index: 0,
       offset: 0,
       playing: true,
@@ -72,7 +73,7 @@ class Playback {
           : "Reading";
     return {
       voice: this.settings.voice,
-
+      cost: this.cost,
       title,
       index,
       word,

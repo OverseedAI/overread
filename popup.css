@@ -200,3 +200,10 @@ body.popup {
   border-radius: 8px;
   font-size: 13px;
 }
+.cost {
+  margin: 4px 0 0;
+  color: var(--mute);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  cursor: help;
+}

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Overread",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Listen to articles, selections and PDFs with your own OpenAI Realtime voice.",
   "minimum_chrome_version": "120",
   "icons": {

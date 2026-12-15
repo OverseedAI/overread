@@ -14,7 +14,19 @@ let ready = false,
 function explain(text) {
   $("status").textContent = text;
 }
+function showCost(cost) {
+  $("cost").hidden = !cost;
+  if (!cost) return;
+  const amount = cost.usd < 0.01 ? "< US$0.01" : "US$" + cost.usd.toFixed(2);
+  $("cost").textContent = "Est. " + amount + " · " + cost.scope;
+  $("cost").title =
+    cost.model +
+    (cost.precise ? " with precise tracking" : "") +
+    ". One complete reading at standard rates. Cached passages can cost less. Playback speed does not affect API cost.";
+}
 function render(state) {
+  if (state?.cost !== current?.cost && state) showCost(state.cost);
+  if (!state && current) measure();
   current = state;
   $("title").textContent = state?.title || tab.title || "Current page";
   $("transport").hidden = !state;
@@ -44,12 +56,18 @@ function speed(rate) {
     (o) => Number(o.value) === rate,
   ).value;
 }
+async function measure() {
+  showCost(null);
+  const result = await send({ action: "estimate" }).catch(() => null);
+  if (!current) showCost(result?.cost);
+}
 async function inspect() {
   const p = await send({ action: "inspect" });
   ready = p.ready;
   $("voice").value = p.voice;
   speed(p.speed);
   render(p.state);
+  if (!p.state) measure();
 }
 async function control(command, value) {
   try {
