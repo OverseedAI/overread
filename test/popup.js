@@ -101,6 +101,10 @@ try {
   assert.match(await options.getAttribute("#key", "placeholder"), /^•+$/);
   const prices = options.locator(".price");
   assert.deepEqual(await prices.allTextContents(), ["US$0.16", "US$0.53"]);
+  assert.deepEqual(await options.locator(".rate").allInnerTexts(), [
+    "US$0.16\n/ 1,000 words",
+    "US$0.53\n/ 1,000 words",
+  ]);
   await options.check("#precise");
   assert.deepEqual(await prices.allTextContents(), ["US$0.20", "US$0.57"]);
   await options.uncheck("#precise");

@@ -18,9 +18,10 @@ function updatePrices() {
       : "Price unavailable";
   }
   document.getElementById("estimate").textContent =
-    "Estimates for 1,000 words" +
-    (precise ? " including precise tracking" : "") +
-    ". Both models support all 10 voices and reading instructions.";
+    (precise
+      ? "Estimates include precise tracking. "
+      : "Prices are estimates. ") +
+    "Both models support all 10 voices and reading instructions.";
 }
 for (const id of ["precise", "instructions"])
   document.getElementById(id).addEventListener("input", updatePrices);

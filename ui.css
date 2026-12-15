@@ -217,12 +217,26 @@ input[type="range"] {
   margin: 0;
   accent-color: var(--accent);
 }
-.price,
+.rate,
 .model .hint {
   grid-column: 1/-1;
 }
+.rate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 5px;
+}
+.unit {
+  font-size: 12px;
+  color: var(--mute);
+  white-space: nowrap;
+}
+.price:empty + .unit {
+  display: none;
+}
 .price {
-  font-size: 21px;
+  font-size: 19px;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
