@@ -81,13 +81,11 @@ body.popup {
   background: var(--accent-soft);
   color: var(--text);
 }
-.icon-btn:focus-visible,
-.play:focus-visible {
+.icon-btn:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-.icon-btn:disabled,
-.play:disabled {
+.icon-btn:disabled {
   opacity: 0.4;
   cursor: default;
 }
@@ -100,83 +98,6 @@ body.popup {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.icon-btn svg text {
-  fill: currentColor;
-  stroke: none;
-  font:
-    700 7px/1 ui-sans-serif,
-    system-ui,
-    sans-serif;
-}
-#stop svg rect {
-  fill: currentColor;
-  stroke: none;
-}
-
-/* Transport */
-.transport {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 10px 10px 8px;
-}
-.seek {
-  display: block;
-  width: 100%;
-  margin: 0;
-  height: 18px;
-}
-.times {
-  display: flex;
-  justify-content: space-between;
-  font-size: 11px;
-  color: var(--mute);
-  font-variant-numeric: tabular-nums;
-  margin: 0 2px 4px;
-}
-.controls {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-}
-.play {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 0;
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--accent-ink);
-  cursor: pointer;
-  box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--accent) 70%, transparent);
-  transition:
-    filter 0.12s,
-    transform 0.08s;
-}
-.play:hover {
-  filter: brightness(1.06);
-}
-.play:active {
-  transform: scale(0.96);
-}
-.play svg {
-  width: 20px;
-  height: 20px;
-  fill: currentColor;
-}
-.play .i-play {
-  margin-left: 2px;
-}
-.play .i-pause,
-.play[data-playing="true"] .i-play {
-  display: none;
-}
-.play[data-playing="true"] .i-pause {
-  display: block;
-}
-
 /* Voice and speed */
 .prefs {
   display: grid;

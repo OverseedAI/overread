@@ -5,6 +5,19 @@ import { mkdtemp, cp, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 const dir = await mkdtemp(resolve(tmpdir(), "overread-popup-"));
 await cp(resolve("dist"), dir, { recursive: true });
+// Exercise the full launch path offline with a silent clip in the test copy.
+if (!process.env.OPENAI_API_KEY) {
+  await cp(dir + "/realtime.js", dir + "/original.js");
+  await writeFile(
+    dir + "/realtime.js",
+    `
+    export * from "./original.js";
+    import { wav, authorize as originalAuthorize } from "./original.js";
+    export async function authorize(...args) { return typeof document === "undefined" ? "fixture" : originalAuthorize(...args); }
+    export async function narrate() { return {blob: wav([new Uint8Array(48000 * 30)])}; }
+  `,
+  );
+}
 const manifest = JSON.parse(await readFile(dir + "/manifest.json"));
 manifest.host_permissions.push("https://fixture.invalid/*");
 await writeFile(dir + "/manifest.json", JSON.stringify(manifest));
@@ -46,7 +59,9 @@ try {
     const page = await created;
     page.on("pageerror", (e) => console.log(e.message));
     await page.waitForFunction(
-      () => document.querySelector("#status")?.textContent,
+      () =>
+        document.querySelector("#title")?.textContent !== "This page" &&
+        !!document.querySelector("#title"),
     );
     return page;
   }
@@ -56,7 +71,7 @@ try {
     await p
       .locator("body")
       .screenshot({ path: resolve(process.env.OVERREAD_CAPTURE, "popup.png") });
-  assert(await p.isHidden("#transport"));
+  assert.equal(await p.locator("#transport").count(), 0);
   await p.close();
   const options = await ctx.newPage();
   await options.goto(root + "options.html");
@@ -240,39 +255,69 @@ try {
     await p.click("#voice");
     await p.click('#voice-list button[value="marin"]');
     await p.selectOption("#speed", "1");
-    const start = Date.now();
-    await p.click("#read");
-    await p
-      .waitForFunction(
-        () => document.querySelector("#status").textContent === "Reading",
-        null,
-        { timeout: 25000 },
-      )
-      .catch(async (e) => {
-        console.log(await p.innerText("#status"));
-        throw e;
-      });
-    console.log("First playback in ms:", Date.now() - start);
-    await p.click("#toggle");
-    await p.waitForFunction(
-      () => document.querySelector("#status").textContent === "Paused",
-    );
-    await p.close();
-    p = await popup();
-    assert(await p.isVisible("#transport"));
-    assert.match(await p.innerText("#cost"), /full article/);
-    await p.click("#forward");
-    await p.waitForFunction(
-      () => document.querySelector("#elapsed").textContent !== "0:00",
-    );
-    await p.click("#back");
-    await p.waitForFunction(
-      () => document.querySelector("#elapsed").textContent === "0:00",
-    );
-    await p.click("#stop");
-    await p.waitForSelector("#read");
-    console.log("Live popup playback, pause, reopen, skip and stop OK");
   }
+  await Promise.all([p.waitForEvent("close"), p.click("#read")]);
+  await article.waitForSelector("[data-overread-player]", {
+    state: "attached",
+  });
+  assert.equal(await article.locator("[data-overread-player]").count(), 1);
+  p = await popup();
+  assert(await p.isHidden("#read"));
+  assert.equal(await p.locator("#transport, #toggle, #seek").count(), 0);
+  assert.match(await p.innerText("#cost"), /full article/);
+  await p.waitForFunction(
+    async () => {
+      const [tab] = await chrome.tabs.query({
+        active: true,
+        currentWindow: true,
+      });
+      const { state } = await chrome.runtime.sendMessage({
+        action: "inspect",
+        id: tab.id,
+      });
+      if (state?.error) throw Error(state.error);
+      return state?.elapsed > 0;
+    },
+    null,
+    { timeout: 25000 },
+  );
+  const player = (action) =>
+    sw.evaluate(async (action) => {
+      const [tab] = await chrome.tabs.query({
+        url: "https://fixture.invalid/*",
+      });
+      const [result] = await chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        args: [action],
+        func: (action) => {
+          const root = chrome.dom.openOrClosedShadowRoot(
+            document.querySelector("[data-overread-player]"),
+          );
+          if (action) root.querySelector('[data-act="' + action + '"]').click();
+          return root.querySelector("[data-status]").textContent;
+        },
+      });
+      return result.result;
+    }, action);
+  await player("toggle");
+  await p.waitForFunction(async () => {
+    const [tab] = await chrome.tabs.query({
+      active: true,
+      currentWindow: true,
+    });
+    const { state } = await chrome.runtime.sendMessage({
+      action: "inspect",
+      id: tab.id,
+    });
+    return state?.playing === false;
+  });
+  assert.equal(await player(null), "");
+  assert.equal(await p.innerText("#status"), "");
+  await player("stop");
+  await p.waitForSelector("#read");
+  console.log(
+    "Launch closes toolbar, floating controls only, pause and stop OK",
+  );
 } finally {
   await ctx.close();
   await rm(dir, { recursive: true, force: true });

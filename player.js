@@ -434,7 +434,7 @@
       q(".mini").classList.toggle("err", !!state.error);
       statusEl.textContent = state.error
         ? String(state.error)
-        : state.status
+        : state.status && state.status !== "Paused"
           ? String(state.status)
           : "";
       if (state.error && dock.classList.contains("collapsed"))

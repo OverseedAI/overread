@@ -1,8 +1,6 @@
 import { voiceGroups, voiceName } from "./voice-picker.js";
 
 const $ = (id) => document.getElementById(id);
-const clock = (t) =>
-  Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
 const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
 const send = async (request) => {
   const r = await chrome.runtime.sendMessage({ ...request, id: tab.id });
@@ -11,7 +9,6 @@ const send = async (request) => {
 };
 let ready = false,
   current,
-  dragging = false,
   pending = false;
 function explain(text) {
   $("status").textContent = text;
@@ -31,22 +28,17 @@ function render(state) {
   if (!state && current) measure();
   current = state;
   $("title").textContent = state?.title || tab.title || "Current page";
-  $("transport").hidden = !state;
   $("read").hidden = !!state;
   $("read").textContent = ready ? "Read this article" : "Set up Overread";
-  explain(
-    state?.error ||
-      state?.status ||
-      (ready
+  if (!state) {
+    explain(
+      ready
         ? "Ready to read"
-        : "Add your API key and review sharing in Settings."),
-  );
-  if (!state) return;
-  $("toggle").dataset.playing = String(state.playing);
-  $("toggle").setAttribute("aria-label", state.playing ? "Pause" : "Play");
-  $("elapsed").textContent = clock(state.elapsed);
-  $("duration").textContent = clock(state.duration);
-  if (!dragging) $("seek").value = Math.round(state.progress * 1000);
+        : "Add your API key and review sharing in Settings.",
+    );
+    return;
+  }
+  explain(state.error || "");
   if (document.activeElement !== $("speed")) speed(state.speed);
   if (state.voice) setVoice(state.voice);
 }
@@ -90,27 +82,13 @@ $("read").onclick = async () => {
   explain("Preparing…");
   try {
     const result = await send({ action: "launch" });
-    if (result?.opened) window.close();
-    else if (result?.setup) await inspect();
+    if (result?.setup) await inspect();
+    else window.close();
   } catch (e) {
     explain(e.message);
   } finally {
     pending = $("read").disabled = false;
   }
-};
-$("toggle").onclick = () => control("toggle");
-$("stop").onclick = () => control("stop");
-$("back").onclick = () => control("jump", -15);
-$("forward").onclick = () => control("jump", 15);
-$("seek").oninput = () => {
-  dragging = true;
-};
-$("seek").onchange = (e) => {
-  dragging = false;
-  control("seek", Number(e.target.value) / 1000);
-};
-$("seek").onpointercancel = () => {
-  dragging = false;
 };
 $("speed").onchange = (e) => control("speed", Number(e.target.value));
 function setVoice(voice) {
