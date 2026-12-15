@@ -578,8 +578,19 @@ code {
   gap: 10px;
   margin-bottom: 6px;
 }
-.preview-row .btn {
+/* Keep both labels in the same grid cell so the wider one always sets the hit area. */
+#preview {
+  display: grid;
+  flex: none;
+  place-items: center;
   white-space: nowrap;
+}
+#preview span {
+  grid-area: 1 / 1;
+}
+#preview.previewing span:first-child,
+#preview:not(.previewing) span:last-child {
+  visibility: hidden;
 }
 .preview-msg {
   display: block;

@@ -266,7 +266,7 @@ updatePrices();
       if (active.url) URL.revokeObjectURL(active.url);
       active = null;
     }
-    button.textContent = "Preview voice";
+    button.classList.remove("previewing");
     message.textContent = text;
     message.classList.toggle("err", error);
   }
@@ -283,7 +283,7 @@ updatePrices();
       controller: new AbortController(),
       audio: new Audio(),
     });
-    button.textContent = "Stop";
+    button.classList.add("previewing");
     message.classList.remove("err");
     message.textContent = "Preparing sample…";
     try {

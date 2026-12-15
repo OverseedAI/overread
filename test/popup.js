@@ -65,6 +65,33 @@ try {
   await options.click("#preview");
   assert.match(await options.innerText("#preview-msg"), /sharing/);
   await options.check("#consent");
+  if (!process.env.OPENAI_API_KEY) {
+    // Hold authorization open so the real Stop action can be tested offline.
+    const endpoint = "https://api.openai.com/v1/realtime/client_secrets";
+    const pending = [];
+    await options.route(endpoint, (route) => {
+      pending.push(route);
+    });
+    const controls = () =>
+      Promise.all(
+        ["#voice", "#preview"].map((id) => options.locator(id).boundingBox()),
+      );
+    for (const width of [390, 320, 1120]) {
+      await options.setViewportSize({ width, height: 840 });
+      await options.locator("#preview").scrollIntoViewIfNeeded();
+      const before = await controls();
+      await options.getByRole("button", { name: "Preview voice" }).click();
+      await options
+        .getByRole("button", { name: "Stop", exact: true })
+        .waitFor();
+      assert.deepEqual(await controls(), before);
+      await options.click("#preview");
+      assert.equal(await options.innerText("#preview"), "Preview voice");
+      assert.deepEqual(await controls(), before);
+    }
+    await Promise.all(pending.map((route) => route.abort()));
+    await options.unroute(endpoint);
+  }
   async function sample() {
     await options.click("#preview");
     await options.waitForFunction(
