@@ -1,7 +1,7 @@
 (() => {
   if (globalThis.startOverread) return;
   const rpc = (m) => chrome.runtime.sendMessage(m);
-  const client = crypto.randomUUID();
+  let client, selectionText;
   let host,
     style,
     parts,
@@ -61,7 +61,10 @@
         selected?.endContainer === node ? selected.endOffset : node.length;
       for (const m of node.data.slice(start, end).matchAll(/\S+/gu)) {
         if (
-          size > 500 ||
+          size > 440 ||
+          (!result.length &&
+            (size > 145 ||
+              (size > 45 && /[.!?]["’”)]?$/.test(part.at(-1).text)))) ||
           (size > 220 && /[.!?]["’”)]?$/.test(part.at(-1).text))
         )
           flush();
@@ -141,24 +144,43 @@
       parts: parts.map((p) => p.map((w) => w.text).join(" ")),
       progress,
     });
-    if (result?.error) show({ ...last, playing: false, error: result.error });
+    if (result?.setup) {
+      close();
+      return result;
+    }
+    if (result?.error) {
+      show({ ...last, playing: false, error: result.error });
+      return result;
+    }
   }
   async function control(command, value) {
     if (command === "settings") return rpc({ action: "settings" });
     if (command === "stop") close();
-    const response = await rpc({ action: "control", command, value });
+    const response = await rpc({ action: "control", command, value, client });
     if (response?.expired && command !== "stop" && parts.length) {
-      await start(last.progress);
+      const resume = await start(last.progress);
+      if (resume?.setup || resume?.error) return resume;
       if (command !== "toggle")
         await rpc({ action: "control", command, value });
     }
   }
   globalThis.startOverread = async () => {
-    if (host?.isConnected && !reader) return control("toggle");
+    if (
+      host?.isConnected &&
+      parts?.length &&
+      parts[0][0].node.isConnected &&
+      (getSelection().isCollapsed ||
+        getSelection().toString() === selectionText)
+    )
+      return control("toggle");
     if (host) await control("stop");
     close();
+    client = crypto.randomUUID();
+    selectionText = getSelection().toString();
+    last = {};
     parts = extract();
     host = document.createElement("div");
+    host.dataset.overreadPlayer = "";
     document.documentElement.append(host);
     style = document.createElement("style");
     style.textContent =
@@ -179,17 +201,27 @@
         ? ""
         : "No readable text. Select a passage or open Settings to paste text.",
     });
-    if (parts.length) await start();
+    if (parts.length) return start();
+    return {
+      error: "No readable text. Select a passage or paste text in Settings.",
+    };
   };
   window.addEventListener("pagehide", () => {
     if (host) control("stop").catch(() => {});
   });
-  chrome.runtime.onMessage.addListener((m) => {
+  chrome.runtime.onMessage.addListener((m, sender, reply) => {
     if (reader && m.action === "readerLaunch")
       chrome.tabs.getCurrent().then((tab) => {
         if (tab.id === m.tabId) globalThis.startOverread();
       });
-    if (m.action === "launch") globalThis.startOverread();
+    if (m.action === "launch" && !reader) {
+      globalThis.startOverread().then(
+        (result) => reply(result ?? { ok: true }),
+        () =>
+          reply({ error: "Unable to start. Reload this page and try again." }),
+      );
+      return true;
+    }
     if (m.action === "state" && host && m.client === client)
       m.closed ? close() : show(m.state);
   });

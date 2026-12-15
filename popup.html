@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Overread</title>
+    <link rel="stylesheet" href="ui.css" />
+    <link rel="stylesheet" href="popup.css" />
+    <script type="module" src="popup.js" defer></script>
+  </head>
+  <body class="popup">
+    <header class="bar">
+      <img src="icon.svg" alt="" width="20" height="20" />
+      <span class="brand">Overread</span>
+      <button
+        class="icon-btn"
+        id="settings"
+        type="button"
+        title="Settings"
+        aria-label="Open settings"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z" />
+          <path
+            d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"
+          />
+        </svg>
+      </button>
+    </header>
+
+    <main class="body">
+      <section class="now" aria-live="polite">
+        <h1 class="title" id="title">This page</h1>
+        <p class="status" id="status" role="status"></p>
+      </section>
+
+      <button class="btn primary cta" id="read" type="button">
+        Read this page
+      </button>
+
+      <section class="transport" id="transport" hidden aria-label="Playback">
+        <input
+          id="seek"
+          class="seek"
+          type="range"
+          min="0"
+          max="1000"
+          step="1"
+          value="0"
+          aria-label="Seek"
+        />
+        <div class="times">
+          <span id="elapsed">0:00</span>
+          <span id="duration">0:00</span>
+        </div>
+        <div class="controls">
+          <button
+            class="icon-btn"
+            id="back"
+            type="button"
+            title="Back 15 seconds"
+            aria-label="Back 15 seconds"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 12a8 8 0 1 0 2.4-5.7" />
+              <path d="M4 4v4h4" />
+              <text x="12" y="15.2" text-anchor="middle">15</text>
+            </svg>
+          </button>
+          <button
+            class="play"
+            id="toggle"
+            type="button"
+            aria-label="Play or pause"
+          >
+            <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M8 5.6v12.8a1 1 0 0 0 1.5.9l10-6.4a1 1 0 0 0 0-1.8l-10-6.4A1 1 0 0 0 8 5.6Z"
+              />
+            </svg>
+            <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="6.5" y="5" width="4" height="14" rx="1.2" />
+              <rect x="13.5" y="5" width="4" height="14" rx="1.2" />
+            </svg>
+          </button>
+          <button
+            class="icon-btn"
+            id="forward"
+            type="button"
+            title="Forward 15 seconds"
+            aria-label="Forward 15 seconds"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20 12a8 8 0 1 1-2.4-5.7" />
+              <path d="M20 4v4h-4" />
+              <text x="12" y="15.2" text-anchor="middle">15</text>
+            </svg>
+          </button>
+          <button
+            class="icon-btn"
+            id="stop"
+            type="button"
+            title="Stop"
+            aria-label="Stop"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="6.5" y="6.5" width="11" height="11" rx="2" />
+            </svg>
+          </button>
+        </div>
+      </section>
+
+      <div class="prefs">
+        <label class="pref">
+          <span>Voice</span>
+          <select id="voice">
+            <option value="alloy">Alloy</option>
+            <option value="ash">Ash</option>
+            <option value="ballad">Ballad</option>
+            <option value="coral">Coral</option>
+            <option value="echo">Echo</option>
+            <option value="sage">Sage</option>
+            <option value="shimmer">Shimmer</option>
+            <option value="verse">Verse</option>
+            <option value="marin">Marin</option>
+            <option value="cedar">Cedar</option>
+          </select>
+        </label>
+        <label class="pref speed">
+          <span>Speed</span>
+          <select id="speed">
+            <option value="0.75">0.75×</option>
+            <option value="1">1×</option>
+            <option value="1.25">1.25×</option>
+            <option value="1.5">1.5×</option>
+            <option value="1.75">1.75×</option>
+            <option value="2">2×</option>
+            <option value="2.5">2.5×</option>
+            <option value="3">3×</option>
+            <option value="4">4×</option>
+            <option value="5">5×</option>
+            <option value="6">6×</option>
+            <option value="7">7×</option>
+          </select>
+        </label>
+      </div>
+    </main>
+  </body>
+</html>

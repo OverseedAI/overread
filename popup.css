@@ -1,0 +1,202 @@
+/* Overread toolbar popup. Tokens come from ui.css. */
+[hidden] {
+  display: none !important;
+}
+html,
+body.popup {
+  width: 320px;
+}
+body.popup {
+  font-size: 13px;
+  line-height: 1.4;
+}
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 10px 10px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.bar img {
+  border-radius: 5px;
+}
+.brand {
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: -0.005em;
+  margin-right: auto;
+}
+.body {
+  padding: 14px;
+  display: grid;
+  gap: 12px;
+}
+.now {
+  min-width: 0;
+}
+.title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.status {
+  margin: 3px 0 0;
+  color: var(--mute);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.status:empty {
+  display: none;
+}
+.cta {
+  width: 100%;
+  padding: 10px 14px;
+  font-size: 14px;
+}
+
+/* Icon buttons */
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--mute);
+  cursor: pointer;
+  transition:
+    background 0.12s,
+    color 0.12s;
+}
+.icon-btn:hover {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.icon-btn:focus-visible,
+.play:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.icon-btn:disabled,
+.play:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.icon-btn svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon-btn svg text {
+  fill: currentColor;
+  stroke: none;
+  font:
+    700 7px/1 ui-sans-serif,
+    system-ui,
+    sans-serif;
+}
+#stop svg rect {
+  fill: currentColor;
+  stroke: none;
+}
+
+/* Transport */
+.transport {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 10px 8px;
+}
+.seek {
+  display: block;
+  width: 100%;
+  margin: 0;
+  height: 18px;
+}
+.times {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--mute);
+  font-variant-numeric: tabular-nums;
+  margin: 0 2px 4px;
+}
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.play {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  cursor: pointer;
+  box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--accent) 70%, transparent);
+  transition:
+    filter 0.12s,
+    transform 0.08s;
+}
+.play:hover {
+  filter: brightness(1.06);
+}
+.play:active {
+  transform: scale(0.96);
+}
+.play svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+.play .i-play {
+  margin-left: 2px;
+}
+.play .i-pause,
+.play[data-playing="true"] .i-play {
+  display: none;
+}
+.play[data-playing="true"] .i-pause {
+  display: block;
+}
+
+/* Voice and speed */
+.prefs {
+  display: grid;
+  grid-template-columns: 1fr 92px;
+  gap: 8px;
+}
+.pref {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.pref > span {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--mute);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.pref select {
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 13px;
+}

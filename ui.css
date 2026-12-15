@@ -55,15 +55,18 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 .wrap {
-  max-width: 680px;
+  max-width: 1040px;
   margin: 0 auto;
-  padding: 40px 16px 64px;
+  padding: 28px 16px 40px;
+}
+[hidden] {
+  display: none !important;
 }
 .masthead {
   display: flex;
   align-items: center;
   gap: 14px;
-  margin-bottom: 24px;
+  margin-bottom: 18px;
 }
 .masthead img {
   border-radius: 12px;
@@ -87,19 +90,19 @@ h2 {
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 16px;
-  padding: 22px;
-  margin: 0 0 18px;
+  padding: 20px 22px;
+  margin: 0 0 16px;
   box-shadow: var(--shadow);
 }
 fieldset {
   border: 0;
   padding: 0;
-  margin: 0 0 22px;
+  margin: 0 0 18px;
   min-width: 0;
 }
 fieldset + fieldset {
   border-top: 1px solid var(--line);
-  padding-top: 20px;
+  padding-top: 16px;
 }
 legend {
   font-size: 12px;
@@ -112,7 +115,7 @@ legend {
 }
 .field {
   display: block;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 .label {
   display: flex;
@@ -256,14 +259,14 @@ input[type="range"] {
   border-color: var(--danger);
 }
 .privacy ul {
-  margin: 0 0 12px;
+  margin: 0 0 10px;
   padding: 0;
   list-style: none;
   display: grid;
-  gap: 8px;
+  gap: 6px;
 }
 .privacy li {
-  font-size: 14px;
+  font-size: 13px;
   color: var(--mute);
   padding-left: 14px;
   position: relative;
@@ -307,6 +310,166 @@ input[type="range"] {
 }
 .actions .msg {
   margin-right: auto;
+}
+/* Layout: two columns on desktop, stacked on narrow windows. */
+.cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 32px;
+  align-items: start;
+}
+.cols > .col {
+  min-width: 0;
+}
+.cols.lower {
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: 16px;
+}
+@media (max-width: 860px) {
+  .cols,
+  .cols.lower {
+    grid-template-columns: 1fr;
+  }
+  .cols > .col + .col fieldset:first-child {
+    border-top: 1px solid var(--line);
+    padding-top: 16px;
+  }
+}
+.split {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.split .check {
+  margin: 4px 0 0;
+}
+.btn.sm {
+  padding: 6px 12px;
+  font-size: 13px;
+  flex: none;
+}
+.actions .note {
+  font-size: 12px;
+}
+@media (max-width: 600px) {
+  .actions {
+    flex-wrap: wrap;
+  }
+  .actions .msg,
+  .actions .note {
+    flex-basis: 100%;
+  }
+}
+.card textarea#paste {
+  margin-bottom: 12px;
+}
+
+/* Onboarding */
+.setup {
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line));
+  background:
+    linear-gradient(var(--accent-soft), var(--accent-soft)), var(--card);
+  border-radius: 16px;
+  padding: 18px 22px;
+  margin: 0 0 16px;
+}
+.setup h2 {
+  margin-bottom: 12px;
+}
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  counter-reset: step;
+}
+@media (max-width: 760px) {
+  .steps {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+}
+.steps li {
+  counter-increment: step;
+  position: relative;
+  padding-left: 34px;
+  font-size: 14px;
+}
+.steps li strong,
+.steps li .hint {
+  display: block;
+}
+.steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.steps li.done::before {
+  content: "✓";
+  background: var(--ok);
+  color: #fff;
+}
+.steps li.done strong {
+  color: var(--mute);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--mute) 50%, transparent);
+}
+
+/* Shortcut tips */
+kbd {
+  font:
+    600 11px/1 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  padding: 3px 6px;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--field);
+  color: var(--text);
+}
+.tips dl {
+  margin: 0 0 10px;
+  display: grid;
+  gap: 8px;
+}
+.tips dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+.tips dt {
+  white-space: nowrap;
+}
+.tips dd {
+  margin: 0;
+  color: var(--mute);
+}
+.tips p {
+  margin: 0;
+}
+code {
+  font:
+    12px ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
 }
 @media (prefers-reduced-motion: reduce) {
   * {

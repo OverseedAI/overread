@@ -59,7 +59,7 @@ async function save(v) {
   for (const k of ["consent", "follow", "precise", "remember"])
     settings[k] = !!v[k];
   await audio({ action: "reset" }).catch(() => {});
-  await local.remove(["sealed", "material"]);
+
   if (settings.remember && token) {
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const data = await crypto.subtle.encrypt(
@@ -70,7 +70,7 @@ async function save(v) {
     await local.set({
       sealed: { iv: [...iv], data: [...new Uint8Array(data)] },
     });
-  }
+  } else await local.remove(["sealed", "material"]);
   await session.set({
     token,
     instructions: String(v.instructions || "").slice(0, 1000),
@@ -91,8 +91,12 @@ async function ensureAudio() {
     })().finally(() => (creating = null));
   await creating;
 }
-async function launch(tab) {
-  if (!tab) return;
+async function launch(tab, fromPopup = false) {
+  if (!tab?.id) throw Error("Open an article first.");
+  if (!(await prefs()).consent || !(await key())) {
+    if (!fromPopup) await chrome.runtime.openOptionsPage();
+    return { setup: true };
+  }
   if (tab.url?.startsWith(url("reader.html")))
     return chrome.runtime
       .sendMessage({ action: "readerLaunch", tabId: tab.id })
@@ -101,25 +105,32 @@ async function launch(tab) {
     /^https?:.*\.pdf(?:$|[?#])/i.test(tab.url) ||
     tab.url?.startsWith("file:")
   ) {
-    return chrome.tabs.create({
+    await chrome.tabs.create({
       url:
         url("reader.html") +
         (tab.url.startsWith("file:")
           ? ""
           : "?url=" + encodeURIComponent(tab.url)),
     });
+    return { opened: true };
   }
   try {
     await chrome.scripting.executeScript({
       target: { tabId: tab.id },
       files: ["player.js", "content.js"],
     });
-    await tabSend(tab.id, { action: "launch" });
+    return await chrome.tabs.sendMessage(
+      tab.id,
+      { action: "launch" },
+      { frameId: 0 },
+    );
   } catch {
-    await chrome.runtime.openOptionsPage();
+    return {
+      error:
+        "Dia can’t read this page. Open an article or paste text in Settings.",
+    };
   }
 }
-chrome.action.onClicked.addListener(launch);
 chrome.runtime.onInstalled.addListener(() =>
   chrome.contextMenus.create({
     id: "read",
@@ -128,9 +139,14 @@ chrome.runtime.onInstalled.addListener(() =>
   }),
 );
 chrome.contextMenus.onClicked.addListener((info, tab) => launch(tab));
-chrome.commands.onCommand.addListener((command) =>
-  audio({ action: command }).catch(() => {}),
-);
+chrome.commands.onCommand.addListener(async (command, tab) => {
+  if (command === "read")
+    return launch(
+      tab ||
+        (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0],
+    );
+  await audio({ action: command }).catch(() => {});
+});
 chrome.tabs.onRemoved.addListener((id) =>
   audio({ action: "closed", id }).catch(() => {}),
 );
@@ -138,6 +154,44 @@ async function route(m, s) {
   const options = s.url === url("options.html");
   const reader = s.url?.startsWith(url("reader.html"));
   const engine = s.url === url("offscreen.html");
+  if (s.url === url("popup.html")) {
+    const [tab] = await chrome.tabs.query({
+      active: true,
+      lastFocusedWindow: true,
+    });
+    if (!tab || tab.id !== m.id)
+      throw Error("Active tab changed. Reopen Overread.");
+    if (m.action === "inspect") {
+      const { voice, speed, consent } = await prefs();
+      const current = await audio({ action: "inspect", id: tab.id }).catch(
+        () => null,
+      );
+      return {
+        voice,
+        speed,
+        ready: consent && !!(await key()),
+        state: current?.state,
+      };
+    }
+    if (m.action === "launch") return launch(tab, true);
+    if (m.action === "control") {
+      const { command, value } = m;
+      if (command === "voice" || command === "speed") {
+        if (
+          command === "voice"
+            ? !voices.includes(value)
+            : !Number.isFinite(value) || value < 0.75 || value > 7
+        )
+          throw Error("Invalid setting");
+        const { settings } = await local.get("settings");
+        await local.set({ settings: { ...settings, [command]: value } });
+      }
+      return audio({ action: "control", id: tab.id, command, value }).catch(
+        () => ({ expired: true }),
+      );
+    }
+    return;
+  }
   if (engine) {
     if (m.action === "state") {
       await tabSend(m.id, m);
@@ -146,7 +200,12 @@ async function route(m, s) {
     if (m.action === "authorize") {
       const p = await prefs();
       if (!p.consent) throw Error("Enable narration in settings.");
-      return { secret: await authorize(await key(), p) };
+      return {
+        secret: await authorize(await key(), {
+          ...p,
+          voice: m.voice ?? p.voice,
+        }),
+      };
     }
     if (m.action === "align") {
       const p = await prefs();
@@ -202,7 +261,7 @@ async function route(m, s) {
     const settings = await prefs();
     if (!settings.consent || !(await key())) {
       await chrome.runtime.openOptionsPage();
-      throw Error("Save your key and consent in settings, then press play.");
+      return { setup: true };
     }
     await ensureAudio();
     return audio({ ...m, id, settings });

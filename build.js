@@ -1,7 +1,7 @@
 import { mkdir, copyFile } from "node:fs/promises";
 import sharp from "sharp";
 await mkdir("dist/vendor", { recursive: true });
-for (const name of "manifest.json background.js content.js audio.js offscreen.html options.html options.js player.js ui.css reader.js reader.html reader.css realtime.js timing.js icon.svg".split(
+for (const name of "manifest.json popup.html popup.js popup.css background.js content.js audio.js offscreen.html options.html options.js player.js ui.css reader.js reader.html reader.css realtime.js timing.js icon.svg".split(
   " ",
 ))
   await copyFile(name, "dist/" + name);

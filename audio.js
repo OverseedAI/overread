@@ -6,6 +6,7 @@ let active,
   cacheSize = 0;
 const sum = (a) => a.reduce((x, y) => x + y, 0);
 function remember(key, clip) {
+  cacheSize -= cache.get(key)?.blob.size ?? 0;
   cache.set(key, clip);
   cacheSize += clip.blob.size;
   while (cacheSize > 96 * 1024 * 1024) {
@@ -42,8 +43,7 @@ class Playback {
     this.lengths = parts.map((p) => p.split(" ").length * 0.38);
     this.timer = setInterval(() => this.emit(), 150);
   }
-  emit() {
-    if (active !== this) return;
+  snapshot() {
     const {
       id,
       title,
@@ -70,23 +70,29 @@ class Playback {
         : !element
           ? "Buffering…"
           : "Reading";
+    return {
+      voice: this.settings.voice,
+
+      title,
+      index,
+      word,
+      playing,
+      error,
+      elapsed,
+      duration,
+      progress: elapsed / duration,
+      speed,
+      follow,
+      status,
+    };
+  }
+  emit() {
+    if (active !== this) return;
     send({
       action: "state",
       client: this.client,
-      id,
-      state: {
-        title,
-        index,
-        word,
-        playing,
-        error,
-        elapsed,
-        duration,
-        progress: elapsed / duration,
-        speed,
-        follow,
-        status,
-      },
+      id: this.id,
+      state: this.snapshot(),
     }).catch(() => {});
   }
   unload() {
@@ -116,10 +122,24 @@ class Playback {
     const key = JSON.stringify([text, model, voice, instructions, precise]);
     let clip = cache.get(key);
     if (!clip) {
-      const { secret, error } = await send({ action: "authorize" });
+      const { secret, error } = await send({ action: "authorize", voice });
       signal.throwIfAborted();
       if (!secret) throw Error(error || "Authorization failed");
-      const { blob } = await narrate(secret, this.settings, text, signal);
+      const { blob } = await narrate(
+        secret,
+        this.settings,
+        text,
+        signal,
+        () => {
+          if (
+            active === this &&
+            this.playing &&
+            this.index === i &&
+            i + 1 < this.parts.length
+          )
+            this.load(i + 1);
+        },
+      );
       const duration = (blob.size - 44) / 48000;
       clip = { blob, duration, starts: timing(text, duration) };
       remember(key, clip);
@@ -174,7 +194,12 @@ class Playback {
       if (this.token === token && active === this && this.playing)
         this.prefetch();
     } catch (e) {
-      if (this.token === token && active === this) this.fail(e);
+      if (
+        this.token === token &&
+        active === this &&
+        (this.playing || e.name !== "AbortError")
+      )
+        this.fail(e);
     }
   }
   prefetch() {
@@ -187,6 +212,15 @@ class Playback {
   }
   control(action, value) {
     const el = this.element;
+    if (action === "voice" && this.settings.voice !== value) {
+      const offset = el
+        ? el.currentTime / this.lengths[this.index]
+        : this.offset;
+      for (const job of this.jobs.values()) job.ctrl.abort();
+      this.jobs.clear();
+      this.settings.voice = value;
+      return this.go(this.index, offset);
+    }
     if (action === "stop") return this.stop();
     if (action === "follow") this.settings.follow = !!value;
     if (["speed", "faster", "slower"].includes(action)) {
@@ -206,7 +240,9 @@ class Playback {
       else if (el?.ended) return this.go(0);
       else if (!el || this.error) return this.go(this.index, this.offset);
       else {
-        el.play().catch((e) => this.fail(e));
+        el.play().catch((e) => {
+          if (this.element === el && this.playing) this.fail(e);
+        });
         this.prefetch();
       }
     }
@@ -231,6 +267,10 @@ class Playback {
 }
 chrome.runtime.onMessage.addListener((m, s, reply) => {
   if (m.target !== "audio") return;
+  if (m.action === "inspect") {
+    reply({ state: active?.id === m.id ? active.snapshot() : null });
+    return;
+  }
   if (m.action === "clear") {
     cache.clear();
     cacheSize = 0;
@@ -246,7 +286,7 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
     cacheSize = 0;
   } else if (m.action === "faster" || m.action === "slower")
     active?.control(m.action);
-  else if (active?.id !== m.id) {
+  else if (active?.id !== m.id || (m.client && active?.client !== m.client)) {
     reply({ expired: true });
     return;
   } else if (m.action === "closed") active.stop();

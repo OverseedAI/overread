@@ -7,13 +7,13 @@ A standalone Manifest V3 extension for listening to articles, selected text, pas
 1. Unzip the release, or run `pnpm install --frozen-lockfile && pnpm build` with Node 24 and pnpm 10.
 2. On `chrome://extensions`, enable Developer mode and choose **Load unpacked**. Select the folder containing manifest.json (dist for source builds). Keep this folder in place.
 3. Open **Extension options**. Enter a dedicated OpenAI project key, pick a voice, review the data sharing notice and save. Start with Marin and gpt-realtime-2.1-mini.
-4. Click the toolbar icon or press Option+Shift+R on Mac (Alt+Shift+R elsewhere). Select a passage first to limit reading. The page context menu works too. For local PDFs and pasted text use the options page. For a direct web PDF URL ending in .pdf, click the extension and grant the requested site access to open it.
+4. Click the toolbar icon and choose **Read this article**, or press Option+Shift+R on Mac (Alt+Shift+R elsewhere). Select a passage first to limit reading. The page context menu works too. For local PDFs and pasted text use the options page. For a direct web PDF URL ending in .pdf, click the extension and grant the requested site access to open it.
 
 ## Playback
 
 Drag the player by its header. Minimize it, scrub the timeline, jump 15 seconds, change passages or double-click a word on the page. Speed changes from 0.75× to 7× use local playback. Option/Alt+Shift+Up or Down adjusts speed by 0.05× if the shortcut is available. Manual scrolling temporarily suspends automatic following.
 
-The player estimates duration until each passage arrives. A new passage is assembled before playback, with up to two passages prepared ahead. Slow connections or high playback speeds may cause buffering. Audio is cached in memory up to 96 MiB. Stop playback before clearing the cache to discard active buffers. Chrome may discard the offscreen audio document after 30 seconds of silence, which loses cached clips. Resume then uses the last approximate position and may incur new charges.
+The player estimates duration until each passage arrives. Overread starts with a short opening passage and prepares the next one as the first audio arrives. It buffers up to two passages ahead. The popup and floating player share the current tab’s playback. Changing voice regenerates the current passage and may incur additional charges. Slow connections or high playback speeds may cause buffering. Audio is cached in memory up to 96 MiB. Stop playback before clearing the cache to discard active buffers. Chrome may discard the offscreen audio document after 30 seconds of silence, which loses cached clips. Resume then uses the last approximate position and may incur new charges.
 
 AI narration can misread, omit, or paraphrase text. Word positions are estimated locally by default. Optional precise tracking sends generated audio for paid Whisper word timestamps and falls back to estimates when unavailable or word counts differ. OpenAI has [scheduled retirement](https://developers.openai.com/api/docs/deprecations) of whisper-1 for February 26, 2027. Speech generation uses the [Realtime WebSocket API](https://developers.openai.com/api/docs/guides/voice-websockets), independent of that option.
 
@@ -27,5 +27,5 @@ AI narration can misread, omit, or paraphrase text. Word positions are estimated
 ## Verification
 
 - `docker compose run --rm test` runs offline unit tests.
-- After building, `node test/chrome.js` runs an isolated Chromium extension test. Set CHROMIUM to a Chrome for Testing executable if Playwright's matching browser is unavailable. Only the test copy gets access to the synthetic fixture origin.
-- With OPENAI_API_KEY set, the Chromium test also bills two brief narrated passages. `node test/live.js` separately checks the spoken transcript against a fixed sample and incurs API charges.
+- After building, `node test/popup.js` tests the toolbar page against a synthetic article and `node test/chrome.js` runs an isolated Chromium extension test. Set CHROMIUM to a Chrome for Testing executable if Playwright's matching browser is unavailable. Only the test copy gets access to the synthetic fixture origin.
+- With OPENAI_API_KEY set, both browser tests use paid Realtime narration. `node test/live.js` separately checks the spoken transcript against a fixed sample and incurs API charges.

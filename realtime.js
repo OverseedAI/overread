@@ -9,6 +9,7 @@ export async function authorize(key, { model, voice }) {
     "https://api.openai.com/v1/realtime/client_secrets",
     {
       method: "POST",
+      signal: AbortSignal.timeout(15000),
       headers: {
         Authorization: "Bearer " + key,
         "Content-Type": "application/json",
@@ -33,7 +34,13 @@ export async function authorize(key, { model, voice }) {
   return (await result.json()).value;
 }
 
-export function narrate(secret, { model, instructions }, text, signal) {
+export function narrate(
+  secret,
+  { model, instructions },
+  text,
+  signal,
+  onFirstAudio,
+) {
   return new Promise((resolve, reject) => {
     signal.throwIfAborted();
     const ws = new WebSocket(
@@ -86,6 +93,7 @@ export function narrate(secret, { model, instructions }, text, signal) {
           );
           break;
         case "response.output_audio.delta":
+          if (!buffers.length) onFirstAudio?.();
           buffers.push(Uint8Array.from(atob(e.delta), (c) => c.charCodeAt(0)));
           break;
         case "response.output_audio_transcript.delta":

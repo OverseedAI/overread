@@ -24,7 +24,19 @@
     readPaste: $("read-paste"),
     openPdf: $("open-pdf"),
     pasteMsg: $("paste-msg"),
+    setup: $("setup"),
+    stepKey: $("step-key"),
+    stepConsent: $("step-consent"),
   };
+  var state = { keyPresent: false, consent: false };
+
+  // Show the getting-started steps until a key is saved and consent given.
+  function renderSetup() {
+    if (!els.setup) return;
+    els.stepKey.classList.toggle("done", state.keyPresent);
+    els.stepConsent.classList.toggle("done", state.consent);
+    els.setup.hidden = state.keyPresent && state.consent;
+  }
 
   function rpc(msg) {
     return new Promise(function (resolve) {
@@ -60,6 +72,8 @@
   }
 
   function setKeyPresent(present) {
+    state.keyPresent = present;
+    renderSetup();
     els.keyBadge.hidden = !present;
     els.forget.disabled = !present;
     els.keyHint.textContent = present
@@ -86,6 +100,8 @@
       setKeyPresent(!!o.keyPresent);
       els.remember.checked = !!o.remember;
       els.consent.checked = !!o.consent;
+      state.consent = !!o.consent;
+      renderSetup();
       setOption(els.voice, o.voice);
       setOption(els.model, o.model);
       els.instructions.value = o.instructions || "";
@@ -101,7 +117,13 @@
 
   els.form.addEventListener("submit", function (e) {
     e.preventDefault();
-    if (!els.consent.checked) {
+    if (!els.key.value.trim() && !state.keyPresent) {
+      say(els.msg, "Add an OpenAI API key first.", "err");
+      els.key.focus();
+      return;
+    }
+    // Unticking a previously given consent is allowed: it turns narration off.
+    if (!els.consent.checked && !state.consent) {
       say(
         els.msg,
         "Please review and accept the privacy and cost terms.",
@@ -128,7 +150,15 @@
       if (r && r.ok) {
         if (value.key) setKeyPresent(true);
         els.key.value = "";
-        say(els.msg, "Saved.", "ok");
+        state.consent = value.consent;
+        renderSetup();
+        say(
+          els.msg,
+          value.consent
+            ? "Saved."
+            : "Saved. Narration is off until you agree again.",
+          "ok",
+        );
       } else say(els.msg, (r && r.error) || "Could not save.", "err");
     });
   });
@@ -145,7 +175,9 @@
     els.forget.disabled = true;
     rpc({ action: "forget" }).then(function (r) {
       if (r && r.ok) {
+        state.consent = false;
         setKeyPresent(false);
+        load();
         els.key.value = "";
         say(els.msg, "Key removed.", "ok");
       } else {
@@ -160,6 +192,10 @@
     if (!text) {
       say(els.pasteMsg, "Paste some text first.", "err");
       els.paste.focus();
+      return;
+    }
+    if (!state.consent || !state.keyPresent) {
+      say(els.pasteMsg, "Save your key and consent above first.", "err");
       return;
     }
     els.readPaste.disabled = true;
@@ -178,5 +214,8 @@
     else window.open(url, "_blank", "noopener");
   });
 
+  if (navigator.platform.startsWith("Mac"))
+    for (const k of document.querySelectorAll("kbd"))
+      if (k.textContent === "Alt") k.textContent = "Option";
   load();
 })();

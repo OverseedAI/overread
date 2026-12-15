@@ -6,11 +6,11 @@
     ":host{all:initial}",
     "*,*::before,*::after{box-sizing:border-box}",
     ".dock{--ink:#12161d;--ink2:#1b212b;--line:rgba(255,255,255,.09);--text:#ece7dc;--mute:#9aa3b0;--accent:#f2a63b;--accent-ink:#1a1206;--danger:#ff7a6b;",
-    "position:fixed;z-index:2147483647;right:24px;bottom:24px;width:340px;max-width:calc(100vw - 16px);",
+    "position:fixed;z-index:2147483647;right:min(20px, 3vw);bottom:clamp(8px, calc(100vh - 270px), 88px);width:340px;max-height:calc(100vh - 16px);overflow-y:auto;max-width:calc(100vw - 16px);",
     'font:13px/1.35 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--text);',
     "background:linear-gradient(180deg,rgba(29,35,45,.97),rgba(16,20,27,.97));border:1px solid var(--line);border-radius:16px;",
     "box-shadow:0 18px 48px -12px rgba(0,0,0,.55),0 2px 6px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.05);",
-    "-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);user-select:none;-webkit-user-select:none;overflow:hidden;",
+    "-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);user-select:none;-webkit-user-select:none;overflow-x:hidden;",
     "transition:width .18s ease,border-radius .18s ease}",
     ".dock.dragging{transition:none;cursor:grabbing;box-shadow:0 24px 60px -10px rgba(0,0,0,.65)}",
     ".dock.collapsed{width:236px;border-radius:999px}",
@@ -385,8 +385,13 @@
         place(r.left, r.top);
       }
     }
+    const bounds = new ResizeObserver(reposition);
+    bounds.observe(dock);
     window.addEventListener("resize", reposition);
-    update.destroy = () => window.removeEventListener("resize", reposition);
+    update.destroy = () => {
+      bounds.disconnect();
+      window.removeEventListener("resize", reposition);
+    };
 
     function update(next) {
       if (!next || typeof next !== "object") return;
@@ -400,6 +405,8 @@
 
       dock.classList.toggle("playing", !!state.playing);
       playBtns.forEach(function (b) {
+        if (b.dataset.playing === String(state.playing)) return;
+        b.dataset.playing = String(state.playing);
         b.innerHTML = state.playing ? I.pause : I.play;
         b.setAttribute("aria-label", state.playing ? "Pause" : "Play");
         b.title = state.playing ? "Pause" : "Play";
