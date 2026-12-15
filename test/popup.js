@@ -95,9 +95,47 @@ try {
   await options.waitForFunction(() =>
     document.querySelector("#msg").textContent.includes("Saved"),
   );
-  if (process.env.OPENAI_API_KEY) {
+  await options.reload();
+  await options.waitForSelector("#key-badge");
+  assert.equal(await options.inputValue("#key"), "");
+  assert.match(await options.getAttribute("#key", "placeholder"), /^•+$/);
+  const prices = options.locator(".price");
+  assert.deepEqual(await prices.allTextContents(), ["US$0.16", "US$0.53"]);
+  await options.check("#precise");
+  assert.deepEqual(await prices.allTextContents(), ["US$0.20", "US$0.57"]);
+  await options.uncheck("#precise");
+  if (!process.env.OPENAI_API_KEY) {
+    assert.equal(await options.innerText("#key-badge"), "This session");
+    for (const width of [320, 390, 861, 1120]) {
+      await options.setViewportSize({ width, height: 840 });
+      assert(
+        await options.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+        "overflow at " + width,
+      );
+    }
+    const full = options.locator('[value="gpt-realtime-2.1"]');
+    await full.check();
+    await options.check("#remember");
+    await options.click("#save");
+    await options.waitForSelector("#msg.ok");
     await options.reload();
     await options.waitForSelector("#key-badge");
+    assert(await full.isChecked());
+    assert.equal(await options.innerText("#key-badge"), "Saved");
+    await options.click("#forget");
+    await options.waitForSelector("#key-badge", { state: "hidden" });
+    assert.equal(await options.getAttribute("#key", "placeholder"), "sk-…");
+    await options.reload();
+    await options.waitForSelector("#setup");
+    await options.fill("#key", "offline");
+    await options.check("#consent");
+    await options.check('[value="gpt-realtime-2.1-mini"]');
+    await options.click("#save");
+    await options.waitForSelector("#msg.ok");
+  }
+  if (process.env.OPENAI_API_KEY) {
     await options.selectOption("#voice", "cedar");
     await sample();
     assert.equal(
