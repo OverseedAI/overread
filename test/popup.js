@@ -21,6 +21,18 @@ if (!process.env.OPENAI_API_KEY) {
 const manifest = JSON.parse(await readFile(dir + "/manifest.json"));
 manifest.host_permissions.push("https://fixture.invalid/*");
 await writeFile(dir + "/manifest.json", JSON.stringify(manifest));
+assert.equal(manifest.action.default_popup, undefined);
+// Capture the actual action listener in the isolated test build.
+await writeFile(
+  dir + "/worker.js",
+  `
+  chrome.action.onClicked.addListener = listener => {globalThis.clickIcon = listener};
+`,
+);
+await writeFile(
+  dir + "/background.js",
+  'import "./worker.js";\n' + (await readFile(dir + "/background.js", "utf8")),
+);
 const ctx = await chromium.launchPersistentContext("", {
   channel: "chromium",
   executablePath: process.env.CHROMIUM,
@@ -50,29 +62,6 @@ try {
     }),
   );
   await article.goto("https://fixture.invalid/");
-  async function popup() {
-    const created = ctx.waitForEvent("page").catch(() => null);
-    await launcher.evaluate(
-      (url) => chrome.tabs.create({ active: false, url }),
-      root + manifest.action.default_popup,
-    );
-    const page = await created;
-    page.on("pageerror", (e) => console.log(e.message));
-    await page.waitForFunction(
-      () =>
-        document.querySelector("#title")?.textContent !== "This page" &&
-        !!document.querySelector("#title"),
-    );
-    return page;
-  }
-  let p = await popup();
-  assert.match(await p.innerText("#read"), /Set up/i);
-  if (process.env.OVERREAD_CAPTURE)
-    await p
-      .locator("body")
-      .screenshot({ path: resolve(process.env.OVERREAD_CAPTURE, "popup.png") });
-  assert.equal(await p.locator("#transport").count(), 0);
-  await p.close();
   const options = await ctx.newPage();
   await options.goto(root + "options.html");
   await options.waitForTimeout(200);
@@ -211,112 +200,93 @@ try {
   }
   await options.close();
   await article.bringToFront();
-  p = await popup();
-  assert.equal(await p.innerText("#title"), "Morning on the lake");
-  assert.match(await p.innerText("#read"), /Read this article/i);
-  await p.waitForSelector("#cost");
-  assert.match(await p.innerText("#cost"), /US\$0.01 · full article/);
-  await p.close();
-  await article.evaluate(() =>
-    getSelection().selectAllChildren(document.querySelector("p")),
-  );
-  p = await popup();
-  await p.waitForSelector("#cost");
-  assert.match(await p.innerText("#cost"), /selection/);
-  await article.evaluate(() => getSelection().removeAllRanges());
-  console.log("Page and selection estimates OK");
-  await p.selectOption("#speed", "1.5");
-  await p.setViewportSize({ width: 320, height: 240 });
-  await p.click("#voice");
-  assert.equal(await p.locator("#voice-list button:visible").count(), 10);
-  assert(
-    await p.evaluate(
-      () =>
-        document.documentElement.scrollHeight <= innerHeight &&
-        document.documentElement.scrollWidth <= innerWidth,
-    ),
-  );
-  await p.keyboard.press("Escape");
-  assert(await p.isHidden("#voice-list"));
-  assert(await p.locator("#voice:focus").count());
-  await p.click("#voice");
-  await p.click("#back-to-player");
-  assert.equal(await p.innerText("#voice"), "Marin");
-  await p.click("#voice");
-  await p.click('#voice-list button[value="cedar"]');
-  assert(await p.isHidden("#voice-list"));
-  await p.waitForTimeout(200);
-  await Promise.all([p.waitForEvent("close"), p.click("#close-popup")]);
-  p = await popup();
-  assert.equal(await p.inputValue("#speed"), "1.5");
-  assert.equal(await p.innerText("#voice"), "Cedar");
-  console.log("Popup setup, active tab, persisted voice and speed OK");
-  if (process.env.OPENAI_API_KEY) {
-    await p.click("#voice");
-    await p.click('#voice-list button[value="marin"]');
-    await p.selectOption("#speed", "1");
-  }
-  await Promise.all([p.waitForEvent("close"), p.click("#read")]);
-  await article.waitForSelector("[data-overread-player]", {
-    state: "attached",
-  });
-  assert.equal(await article.locator("[data-overread-player]").count(), 1);
-  p = await popup();
-  assert(await p.isHidden("#read"));
-  assert.equal(await p.locator("#transport, #toggle, #seek").count(), 0);
-  assert.match(await p.innerText("#cost"), /full article/);
-  await p.waitForFunction(
-    async () => {
-      const [tab] = await chrome.tabs.query({
-        active: true,
-        currentWindow: true,
-      });
-      const { state } = await chrome.runtime.sendMessage({
-        action: "inspect",
-        id: tab.id,
-      });
-      if (state?.error) throw Error(state.error);
-      return state?.elapsed > 0;
-    },
-    null,
-    { timeout: 25000 },
-  );
-  const player = (action) =>
-    sw.evaluate(async (action) => {
+  const icon = () =>
+    sw.evaluate(async () => {
       const [tab] = await chrome.tabs.query({
         url: "https://fixture.invalid/*",
       });
-      const [result] = await chrome.scripting.executeScript({
-        target: { tabId: tab.id },
-        args: [action],
-        func: (action) => {
-          const root = chrome.dom.openOrClosedShadowRoot(
-            document.querySelector("[data-overread-player]"),
-          );
-          if (action) root.querySelector('[data-act="' + action + '"]').click();
-          return root.querySelector("[data-status]").textContent;
-        },
-      });
-      return result.result;
-    }, action);
-  await player("toggle");
-  await p.waitForFunction(async () => {
-    const [tab] = await chrome.tabs.query({
-      active: true,
-      currentWindow: true,
+      await globalThis.clickIcon(tab);
     });
-    const { state } = await chrome.runtime.sendMessage({
-      action: "inspect",
-      id: tab.id,
-    });
-    return state?.playing === false;
-  });
-  assert.equal(await player(null), "");
-  assert.equal(await p.innerText("#status"), "");
-  await player("stop");
-  await p.waitForSelector("#read");
+  const player = (action = null, value = null) =>
+    sw.evaluate(
+      async ([action, value]) => {
+        const [tab] = await chrome.tabs.query({
+          url: "https://fixture.invalid/*",
+        });
+        const [result] = await chrome.scripting.executeScript({
+          target: { tabId: tab.id },
+          args: [action, value],
+          func: (action, value) => {
+            const hosts = document.querySelectorAll("[data-overread-player]");
+            const root = chrome.dom.openOrClosedShadowRoot(hosts[0]);
+            const el = action && root.querySelector(action);
+            if (value) {
+              el.value = value;
+              el.dispatchEvent(new Event("change"));
+            } else if (action) el.click();
+            return {
+              count: hosts.length,
+              cost: root.querySelector("[data-cost]").textContent,
+              status: root.querySelector("[data-status]").textContent,
+              voice: root.querySelector("[data-voice]").value,
+              play: root.querySelector(".play").title,
+              collapsed: root
+                .querySelector(".dock")
+                .classList.contains("collapsed"),
+            };
+          },
+        });
+        return result.result;
+      },
+      [action, value],
+    );
+  await icon();
+  const initial = await player();
+  assert.equal(initial.play, "Play");
+  assert.match(initial.cost, /full article/);
+  await player('[data-act="collapse"]');
+  await icon();
+  assert.equal((await player()).collapsed, false);
+  assert.equal((await player()).count, 1);
+  await article.evaluate(() =>
+    getSelection().selectAllChildren(document.querySelector("p")),
+  );
+  await icon();
+  assert.match((await player()).cost, /selection/);
+  await player("[data-voice]", "cedar");
+  await launcher.waitForFunction(
+    async () =>
+      (await chrome.runtime.sendMessage({ action: "options" })).voice ===
+      "cedar",
+  );
+  assert(!(await sw.evaluate(() => chrome.offscreen.hasDocument())));
+  await player('[data-act="toggle"]');
+  const waitForPlayback = async (playing) =>
+    launcher.waitForFunction(
+      async (playing) => {
+        const [tab] = await chrome.tabs.query({
+          url: "https://fixture.invalid/*",
+        });
+        const { state } =
+          (await chrome.runtime
+            .sendMessage({ target: "audio", action: "inspect", id: tab.id })
+            .catch(() => null)) ?? {};
+        if (state?.error) throw Error(state.error);
+        return state?.elapsed > 0 && state.playing === playing;
+      },
+      playing,
+      { timeout: 25000 },
+    );
+  await waitForPlayback(true);
+  await icon();
+  assert.equal((await player()).play, "Pause");
+  await player('[data-act="toggle"]');
+  await waitForPlayback(false);
+  assert.equal((await player()).status, "");
+  await player('[data-act="stop"]');
+  assert.equal(await article.locator("[data-overread-player]").count(), 0);
   console.log(
-    "Launch closes toolbar, floating controls only, pause and stop OK",
+    "Toolbar opens a single floating player, estimates, voice, play and pause OK",
   );
 } finally {
   await ctx.close();

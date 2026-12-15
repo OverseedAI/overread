@@ -51,7 +51,9 @@
     ".pill:hover{color:var(--text);background:rgba(255,255,255,.05)}",
     ".pill svg{width:14px;height:14px}",
     '.pill[aria-pressed="true"]{color:var(--accent);border-color:rgba(242,166,59,.45);background:rgba(242,166,59,.1)}',
-    ".spacer{flex:1}",
+    ".foot{flex-wrap:wrap}.cost{font-size:12px;color:var(--mute);margin:6px 0}.cost:empty{display:none}",
+    ".ready .scrub,.ready .times,.ready .controls .icon-btn,.ready .pill{display:none}",
+    ".ready .controls{margin:12px 0}",
     ".status{font-size:12px;color:var(--mute);min-height:0;margin-top:8px;display:flex;gap:8px;align-items:flex-start}",
     ".status:empty{display:none}",
     ".status.error{color:var(--danger);background:rgba(255,122,107,.08);border:1px solid rgba(255,122,107,.25);border-radius:10px;padding:7px 9px}",
@@ -126,6 +128,7 @@
       "</button>" +
       "</div>" +
       '<div class="body">' +
+      '<div class="cost" data-cost></div>' +
       '<div class="scrub"><input type="range" min="0" max="1000" step="1" value="0" aria-label="Playback position" data-scrub></div>' +
       '<div class="times"><span data-elapsed>0:00</span><span data-duration>0:00</span></div>' +
       '<div class="controls">' +
@@ -151,7 +154,7 @@
       '<button class="pill" data-act="follow" aria-pressed="true" title="Scroll and highlight along with the audio">' +
       I.follow +
       "Follow</button>" +
-      '<span class="spacer"></span>' +
+      '<select class="speed" data-voice aria-label="Voice" title="Voice"></select>' +
       "</div>" +
       '<div class="status" data-status role="status" aria-live="polite"></div>' +
       "</div>" +
@@ -178,6 +181,7 @@
       return Array.prototype.slice.call(dock.querySelectorAll(s));
     };
     var scrub = q("[data-scrub]"),
+      voiceSel = q("[data-voice]"),
       speedSel = q("[data-speed]"),
       statusEl = q("[data-status]");
     var titleEl = q("[data-title]"),
@@ -266,7 +270,7 @@
     });
 
     dock.addEventListener("keydown", function (e) {
-      if (e.target === speedSel) return;
+      if (e.target === speedSel || e.target === voiceSel) return;
       if (e.key === " " && e.target === scrub) {
         e.preventDefault();
         send("toggle");
@@ -298,6 +302,10 @@
       }, 0);
     });
 
+    voiceSel.addEventListener("change", function () {
+      state.voice = voiceSel.value;
+      send("voice", state.voice);
+    });
     speedSel.addEventListener("change", function () {
       var v = clamp(parseFloat(speedSel.value) || 1, 0.75, 7);
       state.speed = v;
@@ -388,6 +396,7 @@
     const bounds = new ResizeObserver(reposition);
     bounds.observe(dock);
     window.addEventListener("resize", reposition);
+    update.expand = () => toggleCollapse(false);
     update.destroy = () => {
       bounds.disconnect();
       window.removeEventListener("resize", reposition);
@@ -398,6 +407,29 @@
       for (var k in next)
         if (Object.prototype.hasOwnProperty.call(next, k)) state[k] = next[k];
 
+      if (next.voiceGroups && !voiceSel.options.length) {
+        for (const { group, choices } of next.voiceGroups) {
+          const section = document.createElement("optgroup");
+          section.label = group;
+          for (const voice of choices)
+            section.append(
+              new Option(voice[0].toUpperCase() + voice.slice(1), voice),
+            );
+          voiceSel.append(section);
+        }
+      }
+      if (state.voice && voiceSel.value !== state.voice)
+        voiceSel.value = state.voice;
+      dock.classList.toggle("ready", !!state.ready);
+      if (state.cost && state.cost !== update.cost) {
+        update.cost = state.cost;
+        const amount =
+          state.cost.usd < 0.01
+            ? "< US$0.01"
+            : "US$" + state.cost.usd.toFixed(2);
+        q("[data-cost]").textContent =
+          "Est. " + amount + " · " + state.cost.scope;
+      }
       var title = state.title || "Overread";
       titleEl.textContent = title;
       titleEl.title = title;

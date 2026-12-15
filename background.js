@@ -1,3 +1,4 @@
+import { voiceGroups } from "./voice-picker.js";
 import { estimate } from "./pricing.js";
 import { authorize, models, voices } from "./realtime.js";
 const { session, local } = chrome.storage;
@@ -92,15 +93,15 @@ async function ensureAudio() {
     })().finally(() => (creating = null));
   await creating;
 }
-async function launch(tab, fromPopup = false) {
+async function launch(tab, prepare = false) {
   if (!tab?.id) throw Error("Open an article first.");
   if (!(await prefs()).consent || !(await key())) {
-    if (!fromPopup) await chrome.runtime.openOptionsPage();
+    await chrome.runtime.openOptionsPage();
     return { setup: true };
   }
   if (tab.url?.startsWith(url("reader.html")))
     return chrome.runtime
-      .sendMessage({ action: "readerLaunch", tabId: tab.id })
+      .sendMessage({ action: "readerLaunch", tabId: tab.id, prepare })
       .catch(() => {});
   if (
     /^https?:.*\.pdf(?:$|[?#])/i.test(tab.url) ||
@@ -122,7 +123,7 @@ async function launch(tab, fromPopup = false) {
     });
     return await chrome.tabs.sendMessage(
       tab.id,
-      { action: "launch" },
+      { action: "launch", prepare },
       { frameId: 0 },
     );
   } catch {
@@ -139,6 +140,11 @@ chrome.runtime.onInstalled.addListener(() =>
     contexts: ["selection", "page"],
   }),
 );
+chrome.action.onClicked.addListener(async (tab) => {
+  const result = await launch(tab, true);
+  if (result?.error && !result.displayed)
+    await chrome.runtime.openOptionsPage();
+});
 chrome.contextMenus.onClicked.addListener((info, tab) => launch(tab));
 chrome.commands.onCommand.addListener(async (command, tab) => {
   if (command === "read")
@@ -155,66 +161,6 @@ async function route(m, s) {
   const options = s.url === url("options.html");
   const reader = s.url?.startsWith(url("reader.html"));
   const engine = s.url === url("offscreen.html");
-  if (s.url === url("popup.html")) {
-    const [tab] = await chrome.tabs.query({
-      active: true,
-      lastFocusedWindow: true,
-    });
-    if (!tab || tab.id !== m.id)
-      throw Error("Active tab changed. Reopen Overread.");
-    if (m.action === "inspect") {
-      const { voice, speed, consent } = await prefs();
-      const current = await audio({ action: "inspect", id: tab.id }).catch(
-        () => null,
-      );
-      return {
-        voice,
-        speed,
-        ready: consent && !!(await key()),
-        state: current?.state,
-      };
-    }
-    if (m.action === "estimate") {
-      let stats;
-      if (tab.url?.startsWith(url("reader.html"))) {
-        stats = await chrome.runtime.sendMessage({
-          action: "measure",
-          tabId: tab.id,
-        });
-      } else {
-        if (!/^https?:/i.test(tab.url) || /\.pdf(?:$|[?#])/i.test(tab.url))
-          return {};
-        await chrome.scripting.executeScript({
-          target: { tabId: tab.id },
-          files: ["content.js"],
-        });
-        stats = await chrome.tabs.sendMessage(
-          tab.id,
-          { action: "measure" },
-          { frameId: 0 },
-        );
-      }
-      return { cost: estimate(stats, await prefs()) };
-    }
-    if (m.action === "launch") return launch(tab, true);
-    if (m.action === "control") {
-      const { command, value } = m;
-      if (command === "voice" || command === "speed") {
-        if (
-          command === "voice"
-            ? !voices.includes(value)
-            : !Number.isFinite(value) || value < 0.75 || value > 7
-        )
-          throw Error("Invalid setting");
-        const { settings } = await local.get("settings");
-        await local.set({ settings: { ...settings, [command]: value } });
-      }
-      return audio({ action: "control", id: tab.id, command, value }).catch(
-        () => ({ expired: true }),
-      );
-    }
-    return;
-  }
   if (engine) {
     if (m.action === "state") {
       await tabSend(m.id, m);
@@ -286,6 +232,16 @@ async function route(m, s) {
   const id = s.tab?.id;
   if (!id) return;
   if (m.action === "settings") return chrome.runtime.openOptionsPage();
+  if (m.action === "playerInfo") {
+    const settings = await prefs();
+    return {
+      voiceGroups,
+      voice: settings.voice,
+      speed: settings.speed,
+      follow: settings.follow,
+      cost: estimate(m.stats, settings),
+    };
+  }
   if (m.action === "start") {
     const settings = await prefs();
     if (!settings.consent || !(await key())) {
@@ -296,6 +252,16 @@ async function route(m, s) {
     return audio({ ...m, id, settings, cost: estimate(m.stats, settings) });
   }
   if (m.action === "control") {
+    if (m.command === "voice" || m.command === "speed") {
+      if (
+        m.command === "voice"
+          ? !voices.includes(m.value)
+          : !Number.isFinite(m.value) || m.value < 0.75 || m.value > 7
+      )
+        throw Error("Invalid setting");
+      const { settings } = await local.get("settings");
+      await local.set({ settings: { ...settings, [m.command]: m.value } });
+    }
     if (!(await chrome.offscreen.hasDocument())) return { expired: true };
     return audio({ ...m, id });
   }

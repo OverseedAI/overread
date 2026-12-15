@@ -1,7 +1,9 @@
 (() => {
   if (globalThis.startOverread) return;
   const rpc = (m) => chrome.runtime.sendMessage(m);
-  let client, selectionText;
+  let client,
+    selectionText,
+    ready = false;
   let host,
     style,
     parts,
@@ -145,6 +147,7 @@
     heldUntil = Date.now() + 5000;
   }
   function close() {
+    ready = false;
     update?.destroy?.();
     host?.remove();
     style?.remove();
@@ -175,15 +178,22 @@
   async function control(command, value) {
     if (command === "settings") return rpc({ action: "settings" });
     if (command === "stop") close();
+    if (ready && command === "toggle") {
+      ready = false;
+      update({ ready: false, playing: true, status: "Preparing…" });
+      return start();
+    }
+    if (ready && command !== "voice" && command !== "speed") return;
+    const preparing = ready;
     const response = await rpc({ action: "control", command, value, client });
-    if (response?.expired && command !== "stop" && parts.length) {
+    if (!preparing && response?.expired && command !== "stop" && parts.length) {
       const resume = await start(last.progress);
       if (resume?.setup || resume?.error) return resume;
       if (command !== "toggle")
         await rpc({ action: "control", command, value });
     }
   }
-  globalThis.startOverread = async () => {
+  globalThis.startOverread = async (prepare = false) => {
     if (
       host?.isConnected &&
       parts?.length &&
@@ -191,13 +201,17 @@
       (getSelection().isCollapsed ||
         getSelection().toString() === selectionText)
     )
-      return control("toggle");
+      return prepare ? update.expand() : control("toggle");
     if (host) await control("stop");
     close();
     client = crypto.randomUUID();
     selectionText = getSelection().toString();
     last = {};
     parts = extract();
+    // An extension reload can leave the old isolated world's inert dock behind.
+    document
+      .querySelectorAll("html > [data-overread-player]")
+      .forEach((node) => node.remove());
     host = document.createElement("div");
     host.dataset.overreadPlayer = "";
     document.documentElement.append(host);
@@ -212,16 +226,24 @@
     document.addEventListener("dblclick", seekWord);
     document.addEventListener("wheel", hold, { passive: true });
     document.addEventListener("touchmove", hold, { passive: true });
+    const current = client;
+    const info = await rpc({ action: "playerInfo", stats: stats(parts) });
+    if (current !== client || !host) return;
+    ready = prepare && !!parts.length;
     show({
+      ...info,
+      ready,
       title: document.title,
-      playing: !!parts.length,
-      status: "Preparing…",
+      playing: !ready && !!parts.length,
+      status: ready ? "" : "Preparing…",
       error: parts.length
         ? ""
         : "No readable text. Select a passage or open Settings to paste text.",
     });
+    if (ready) return;
     if (parts.length) return start();
     return {
+      displayed: true,
       error: "No readable text. Select a passage or paste text in Settings.",
     };
   };
@@ -229,22 +251,12 @@
     if (host) control("stop").catch(() => {});
   });
   chrome.runtime.onMessage.addListener((m, sender, reply) => {
-    if (m.action === "measure") {
-      if (!reader) {
-        reply(stats(extract()));
-        return;
-      }
-      chrome.tabs.getCurrent().then((tab) => {
-        if (tab.id === m.tabId) reply(stats(extract()));
-      });
-      return true;
-    }
     if (reader && m.action === "readerLaunch")
       chrome.tabs.getCurrent().then((tab) => {
-        if (tab.id === m.tabId) globalThis.startOverread();
+        if (tab.id === m.tabId) globalThis.startOverread(m.prepare);
       });
     if (m.action === "launch" && !reader) {
-      globalThis.startOverread().then(
+      globalThis.startOverread(m.prepare).then(
         (result) => reply(result ?? { ok: true }),
         () =>
           reply({ error: "Unable to start. Reload this page and try again." }),
