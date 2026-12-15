@@ -213,15 +213,32 @@ try {
   await p.selectOption("#speed", "1.5");
   await p.setViewportSize({ width: 320, height: 240 });
   await p.click("#voice");
-  await p.click('#voice option[value="cedar"]');
+  assert.equal(await p.locator("#voice-list button:visible").count(), 10);
+  assert(
+    await p.evaluate(
+      () =>
+        document.documentElement.scrollHeight <= innerHeight &&
+        document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  await p.keyboard.press("Escape");
+  assert(await p.isHidden("#voice-list"));
+  assert(await p.locator("#voice:focus").count());
+  await p.click("#voice");
+  await p.click("#back-to-player");
+  assert.equal(await p.innerText("#voice"), "Marin");
+  await p.click("#voice");
+  await p.click('#voice-list button[value="cedar"]');
+  assert(await p.isHidden("#voice-list"));
   await p.waitForTimeout(200);
-  await p.close();
+  await Promise.all([p.waitForEvent("close"), p.click("#close-popup")]);
   p = await popup();
   assert.equal(await p.inputValue("#speed"), "1.5");
-  assert.equal(await p.inputValue("#voice"), "cedar");
+  assert.equal(await p.innerText("#voice"), "Cedar");
   console.log("Popup setup, active tab, persisted voice and speed OK");
   if (process.env.OPENAI_API_KEY) {
-    await p.selectOption("#voice", "marin");
+    await p.click("#voice");
+    await p.click('#voice-list button[value="marin"]');
     await p.selectOption("#speed", "1");
     const start = Date.now();
     await p.click("#read");

@@ -207,12 +207,69 @@ body.popup {
   font-variant-numeric: tabular-nums;
   cursor: help;
 }
-.popup .voice-picker::picker(select) {
-  width: 292px;
-  font-size: 13px;
-  max-height: calc(100vh - 12px);
+
+#voice {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 10px;
+  cursor: pointer;
 }
-.popup .voice-picker option,
-.popup .voice-picker optgroup legend {
-  padding-block: 4px;
+#voice::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: solid var(--mute);
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+}
+#voice-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 8px 6px;
+}
+#voice-list section {
+  padding: 0 6px;
+}
+#voice-list section + section {
+  border-left: 1px solid var(--line);
+}
+#voice-list h2 {
+  font-size: 12px;
+  color: var(--mute);
+  margin: 0 8px 4px;
+}
+#voice-list button {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  padding: 5px 8px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+#voice-list button[aria-pressed="true"] {
+  font-weight: 650;
+  background: var(--accent-soft);
+}
+#voice-list button[aria-pressed="true"]::after {
+  content: "✓";
+  color: var(--accent-strong);
+}
+#voice:hover,
+#voice-list button:hover {
+  background: color-mix(in srgb, var(--mute) 16%, transparent);
+}
+#voice:focus-visible,
+#voice-list button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }

@@ -1,6 +1,5 @@
-import { createVoicePicker } from "./voice-picker.js";
+import { voiceGroups, voiceName } from "./voice-picker.js";
 
-createVoicePicker(document.getElementById("voice"));
 const $ = (id) => document.getElementById(id);
 const clock = (t) =>
   Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
@@ -49,7 +48,7 @@ function render(state) {
   $("duration").textContent = clock(state.duration);
   if (!dragging) $("seek").value = Math.round(state.progress * 1000);
   if (document.activeElement !== $("speed")) speed(state.speed);
-  if (!$("voice").matches(":focus-within")) $("voice").value = state.voice;
+  if (state.voice) setVoice(state.voice);
 }
 function speed(rate) {
   const select = $("speed");
@@ -67,7 +66,7 @@ async function measure() {
 async function inspect() {
   const p = await send({ action: "inspect" });
   ready = p.ready;
-  $("voice").value = p.voice;
+  setVoice(p.voice);
   speed(p.speed);
   render(p.state);
   if (!p.state) measure();
@@ -114,7 +113,55 @@ $("seek").onpointercancel = () => {
   dragging = false;
 };
 $("speed").onchange = (e) => control("speed", Number(e.target.value));
-$("voice").onchange = (e) => control("voice", e.target.value);
+function setVoice(voice) {
+  const trigger = $("voice");
+  if (!voice || voice === trigger.value) return;
+  trigger.disabled = false;
+  trigger.value = voice;
+  trigger.textContent = voiceName(voice);
+  for (const button of $("voice-list").querySelectorAll("button"))
+    button.setAttribute("aria-pressed", String(button.value === voice));
+}
+
+// Keep the list in document flow so the extension window sizes to its contents.
+function showVoices(open) {
+  $("player").hidden = $("brand-icon").hidden = $("settings").hidden = open;
+  $("voice-list").hidden = $("back-to-player").hidden = !open;
+  $("heading").textContent = open ? "Choose a voice" : "Overread";
+  if (open) $("voice-list").querySelector('[aria-pressed="true"]').focus();
+  else $("voice").focus();
+}
+
+for (const { group, choices } of voiceGroups) {
+  const column = document.createElement("section");
+  const heading = document.createElement("h2");
+  heading.textContent = group;
+  column.append(heading);
+  for (const voice of choices) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.value = voice;
+    button.textContent = voiceName(voice);
+    button.onclick = () => {
+      if (voice !== $("voice").value) {
+        setVoice(voice);
+        control("voice", voice);
+      }
+      showVoices(false);
+    };
+    column.append(button);
+  }
+  $("voice-list").append(column);
+}
+$("voice").onclick = () => showVoices(true);
+$("back-to-player").onclick = () => showVoices(false);
+$("close-popup").onclick = () => window.close();
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || event.defaultPrevented) return;
+  event.preventDefault();
+  if (!$("voice-list").hidden) showVoices(false);
+  else window.close();
+});
 chrome.runtime.onMessage.addListener((m, s) => {
   if (
     s.url === chrome.runtime.getURL("offscreen.html") &&

@@ -10,8 +10,20 @@
   </head>
   <body class="popup">
     <header class="bar">
-      <img src="icon.svg" alt="" width="20" height="20" />
-      <span class="brand">Overread</span>
+      <button
+        type="button"
+        class="icon-btn"
+        id="back-to-player"
+        aria-label="Back to player"
+        title="Back to player"
+        hidden
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M20 12H4m7-7-7 7 7 7" />
+        </svg>
+      </button>
+      <img id="brand-icon" src="icon.svg" alt="" width="20" height="20" />
+      <span class="brand" id="heading">Overread</span>
       <button
         class="icon-btn"
         id="settings"
@@ -26,9 +38,21 @@
           />
         </svg>
       </button>
+      <button
+        type="button"
+        class="icon-btn"
+        id="close-popup"
+        aria-label="Close popup"
+        title="Close popup"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 6l12 12M18 6 6 18" />
+        </svg>
+      </button>
     </header>
+    <section id="voice-list" aria-labelledby="heading" hidden></section>
 
-    <main class="body">
+    <main class="body" id="player">
       <section class="now" aria-live="polite">
         <h1 class="title" id="title">This page</h1>
         <p class="status" id="status" role="status"></p>
@@ -114,7 +138,9 @@
       <div class="prefs">
         <label class="pref">
           <span>Voice</span>
-          <select id="voice" class="voice-picker" aria-label="Voice"></select>
+          <button id="voice" type="button" aria-controls="voice-list" disabled>
+            Marin
+          </button>
         </label>
         <label class="pref speed">
           <span>Speed</span>
