@@ -26,7 +26,11 @@ if (!process.env.OPENAI_API_KEY) {
     `
     export * from "./original.js";
     import { wav, authorize as originalAuthorize } from "./original.js";
-    export async function authorize(...args) { return typeof document === "undefined" ? "fixture" : originalAuthorize(...args); }
+    export async function authorize(...args) {
+      if (typeof document !== "undefined") return originalAuthorize(...args);
+      globalThis.requests = (globalThis.requests ?? 0) + 1;
+      return "fixture";
+    }
     export async function narrate() { return {blob: wav([new Uint8Array(48000 * 30)])}; }
   `,
   );
@@ -391,8 +395,36 @@ try {
   }
   await player('[data-act="stop"]');
   assert.equal(await article.locator("[data-overread-player]").count(), 0);
+  if (!process.env.OPENAI_API_KEY) {
+    // 7/11 of the estimated audio is just short of the second passage in
+    // floating point. Starting here should generate only the requested passage.
+    await article.evaluate(() => {
+      const body = document.querySelector("article");
+      body.removeAttribute("style");
+      body.textContent =
+        "Magnificent mountains surrounded the shimmering blue lake. We returned before dark.";
+    });
+    const requests = () => sw.evaluate(() => globalThis.requests);
+    const before = await requests();
+    await icon();
+    await player('[data-act="next"]');
+    await player('[data-act="toggle"]');
+    await waitForPlayback(true);
+    assert.equal((await inspect()).index, 1);
+    assert.equal(await requests(), before + 1);
+    await player('[data-act="toggle"]');
+    await waitForPlayback(false);
+    await player("[data-voice]", "coral");
+    await player('[data-act="prev"]');
+    await waitUntil("paused voice and passage", async () => {
+      const state = await inspect();
+      return state.voice === "coral" && state.index === 0 && !state.playing;
+    });
+    assert.equal(await requests(), before + 1);
+    await player('[data-act="stop"]');
+  }
   console.log(
-    "Toolbar opens a single floating player, estimates, voice, play and pause OK",
+    "Toolbar, single player, estimates, voice, follow, cue, pause and replay OK",
   );
 } finally {
   await ctx.close();

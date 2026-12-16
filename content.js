@@ -231,27 +231,37 @@
       return;
     }
     let progress = last.progress || 0;
+    let word;
     if (command === "seek") progress = value;
     if (command === "jump") progress += value / last.duration;
     if (command === "passage") {
       const index = (last.index || 0) + value;
       progress = starts[Math.max(0, Math.min(starts.length - 1, index))];
+      word = 0;
     }
-    if (command === "word")
+    if (command === "word") {
       progress = starts[value.index] + value.word / summary.words;
+      word = value.word;
+    }
     progress = Math.max(0, Math.min(1, progress));
     show({
       ...last,
       progress,
       elapsed: last.duration * progress,
       index: starts.findLastIndex((start) => start <= progress),
-      word: undefined,
+      word,
       ended: progress === 1,
     });
   }
   async function start() {
     const current = client;
     const progress = last.ended ? 0 : last.progress || 0;
+    // Preserve an exact passage or word cue, including when a paused audio
+    // document has expired. A rounded timeline fraction can land one passage early.
+    const startAt =
+      !last.ended && Number.isInteger(last.word)
+        ? { index: last.index, word: last.word }
+        : undefined;
     ready = false;
     show({
       ...last,
@@ -267,6 +277,7 @@
       title: document.title,
       parts: parts.map((p) => p.map((w) => w.text).join(" ")),
       progress,
+      startAt,
       follow: last.follow,
     });
     if (client !== current || !host) return;

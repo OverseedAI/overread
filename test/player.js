@@ -194,6 +194,14 @@ test("floating player", async (t) => {
           await page.mouse.up();
           assert.ok((await fits(player, "dragged")).x < 735);
           await page.setViewportSize({ width: 320, height: 260 });
+          // The viewport changes before Chromium delivers resize and lays out
+          // the dock. Sample the first painted frame after that resize.
+          await page.evaluate(
+            () =>
+              new Promise((resolve) =>
+                requestAnimationFrame(() => requestAnimationFrame(resolve)),
+              ),
+          );
           await fits(player, "resized");
           await collapse.click();
           await fits(player, "resized mini");
