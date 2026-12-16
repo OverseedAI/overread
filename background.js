@@ -2,6 +2,7 @@ import { voiceGroups } from "./voice-picker.js";
 import { estimate } from "./pricing.js";
 import { estimatedSeconds } from "./timing.js";
 import { authorize, models, voices } from "./realtime.js";
+import { clearUsage, readUsage, recordUsage } from "./usage.js";
 const { session, local } = chrome.storage;
 local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
 const defaults = {
@@ -162,6 +163,11 @@ async function route(m, s) {
   const options = s.url === url("options.html");
   const reader = s.url?.startsWith(url("reader.html"));
   const engine = s.url === url("offscreen.html");
+  if ((engine || options) && m.action === "recordUsage") {
+    await recordUsage(m.clip, options);
+    chrome.runtime.sendMessage({ action: "usageChanged" }).catch(() => {});
+    return { ok: true };
+  }
   if (engine) {
     if (m.action === "state") {
       await tabSend(m.id, m);
@@ -204,6 +210,12 @@ async function route(m, s) {
     return {};
   }
   if (options) {
+    if (m.action === "usage") return { periods: await readUsage() };
+    if (m.action === "clearUsage") {
+      await clearUsage();
+      chrome.runtime.sendMessage({ action: "usageChanged" }).catch(() => {});
+      return { ok: true };
+    }
     if (m.action === "preview") {
       if (!m.consent) throw Error("Review sharing before previewing.");
       const token = await key();

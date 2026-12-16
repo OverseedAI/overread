@@ -15,6 +15,18 @@ Choose a voice and model in Settings, review sharing and click **Preview voice**
 
 The floating player shows a word count and estimated price for one complete reading of the detected article, selection or document. Both use the text queued for narration. No page text goes to OpenAI for an estimate.
 
+### Usage and spending
+
+Settings shows estimated spend in USD, words, generated audio time and voice previews for the last 7 and 30 days. Each window rolls forward from the current time. Tracking starts with the first new clip in this version and covers this browser profile across API keys. It cannot import earlier usage or activity in other apps.
+
+Each new generation counts once, including voice samples and audio buffered ahead. Replaying a cached clip is free. Changing voices or losing the cache can trigger new charges. Audio time measures generation at the original speed, even if you listen faster or stop early.
+
+Overread prices the input, cached input, text output and audio output tokens reported by OpenAI. When a stream ends without a usage report, it estimates the cost from the prompt and the audio and transcript received. Interrupted requests and account-specific rates can make your actual bill different.
+
+Only timestamps, amounts, word counts, audio duration and whether a clip was a preview go into local usage history. Records older than 30 days are discarded when reading or updating history. **Details → Clear usage history** removes those records without changing your key, settings, cached audio or OpenAI bill.
+
+### Article detection and estimates
+
 Overread looks for the main story using article markup, paragraph length, punctuation and link density. It keeps headings, lists and inline text while filtering common navigation, promotions, comments and related links. Select text first to read a specific passage, including text outside the detected article.
 
 The USD estimate uses [standard rates](https://developers.openai.com/api/docs/pricing), roughly 158 words per minute, four characters per text token, per-passage prompts, spoken output and optional Whisper tracking. Speed changes happen locally. Language, delivery, cache hits, retries and partial playback can change the final bill.

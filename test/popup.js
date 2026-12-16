@@ -31,7 +31,12 @@ if (!process.env.OPENAI_API_KEY) {
       globalThis.requests = (globalThis.requests ?? 0) + 1;
       return "fixture";
     }
-    export async function narrate() { return {blob: wav([new Uint8Array(48000 * 30)])}; }
+    export async function narrate(secret, settings, text, signal, {onUsage, onFirstAudio}) {
+      signal.throwIfAborted();
+      onFirstAudio?.();
+      onUsage({ usd: 0.012, words: text.split(" ").length, seconds: 30 });
+      return {blob: wav([new Uint8Array(48000 * 30)])};
+    }
   `,
   );
 }
@@ -82,6 +87,11 @@ try {
   const options = await ctx.newPage();
   await options.goto(root + "options.html");
   await options.waitForTimeout(200);
+  const usage = () =>
+    launcher.evaluate(
+      async () =>
+        (await chrome.runtime.sendMessage({ action: "usage" })).periods[0],
+    );
   const picker = options.locator("#voice");
   await picker.click();
   assert.deepEqual(await picker.locator("legend").allTextContents(), [
@@ -125,6 +135,20 @@ try {
       assert.deepEqual(await controls(), before);
     }
     await Promise.all(pending.map((route) => route.abort()));
+    await options.unroute(endpoint);
+    assert.equal((await usage()).usd, 0, "stopped before generating audio");
+    await options.route(endpoint, (route) =>
+      route.fulfill({ json: { value: "fixture" } }),
+    );
+    await sample();
+    await options.click("#preview");
+    await sample();
+    await options.click("#preview");
+    await waitUntil(
+      "one generated preview",
+      async () => (await usage()).previews === 1,
+    );
+    assert.equal((await usage()).usd, 0.012, "cached sample is free");
     await options.unroute(endpoint);
   }
   async function sample() {
@@ -341,8 +365,17 @@ try {
     async () => (await saved()).voice === "cedar",
   );
   assert(!(await sw.evaluate(() => chrome.offscreen.hasDocument())));
+  if (!process.env.OPENAI_API_KEY)
+    assert.equal((await usage()).seconds, 30, "opening and cueing are free");
   await player('[data-act="toggle"]');
   await waitForPlayback(true);
+  if (!process.env.OPENAI_API_KEY) {
+    await waitUntil(
+      "first generated reading",
+      async () => (await usage()).seconds === 60,
+    );
+    assert.equal((await usage()).previews, 1);
+  }
   await icon();
   const playing = await player();
   assert.equal(playing.play, "Pause");
@@ -389,6 +422,11 @@ try {
     await player('[data-act="toggle"]');
     await waitForPlayback(true);
     assert.ok((await player()).position < 100);
+    assert.equal(
+      (await usage()).seconds,
+      90,
+      "regenerating after cache loss counts once, replay is free",
+    );
     await player("[data-scrub]", "980");
     await waitForPlayback(false, true);
     assert.equal((await player()).play, "Replay");
@@ -422,9 +460,27 @@ try {
     });
     assert.equal(await requests(), before + 1);
     await player('[data-act="stop"]');
+    // A long reading should charge for the current passage and both
+    // generated buffers, even when the listener stops during the first one.
+    await article.evaluate(() => {
+      document.querySelector("article").textContent = Array.from(
+        { length: 50 },
+        (_, i) => "An owl sang from tree number " + i + ".",
+      ).join(" ");
+    });
+    const initialUsage = await usage();
+    await icon();
+    await player('[data-act="toggle"]');
+    await waitForPlayback(true);
+    await waitUntil(
+      "both generated buffers",
+      async () => (await usage()).seconds === initialUsage.seconds + 90,
+    );
+    await player('[data-act="stop"]');
+    assert.equal((await usage()).previews, initialUsage.previews);
   }
   console.log(
-    "Toolbar, single player, estimates, voice, follow, cue, pause and replay OK",
+    "Toolbar, single player, estimates, usage, voice, follow, cue, pause and replay OK",
   );
 } finally {
   await ctx.close();

@@ -1,4 +1,5 @@
 import { narrate } from "./realtime.js";
+import { reportUsage } from "./usage.js";
 import { estimatedSeconds, position, timing } from "./timing.js";
 const send = (m) => chrome.runtime.sendMessage(m);
 const cache = new Map();
@@ -134,12 +135,9 @@ class Playback {
       const { secret, error } = await send({ action: "authorize", voice });
       signal.throwIfAborted();
       if (!secret) throw Error(error || "Authorization failed");
-      const { blob } = await narrate(
-        secret,
-        this.settings,
-        text,
-        signal,
-        () => {
+      const { blob } = await narrate(secret, this.settings, text, signal, {
+        onUsage: reportUsage,
+        onFirstAudio: () => {
           if (
             active === this &&
             this.playing &&
@@ -148,7 +146,7 @@ class Playback {
           )
             this.load(i + 1);
         },
-      );
+      });
       const duration = (blob.size - 44) / 48000;
       clip = { blob, duration, starts: timing(text, duration) };
       remember(key, clip);

@@ -105,6 +105,112 @@ h2 {
   margin: 0 0 16px;
   box-shadow: var(--shadow);
 }
+.usage {
+  display: grid;
+  grid-template-columns: 0.85fr 1fr 1fr;
+  align-items: center;
+  gap: 14px 24px;
+  padding-block: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.usage :is(h2, h3, p) {
+  margin: 0;
+}
+.usage h3 {
+  color: var(--mute);
+  font-size: 13px;
+  font-weight: 550;
+}
+#usage-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: none;
+  color: var(--accent-strong);
+  padding: 4px 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  border: none;
+}
+#usage-toggle:hover {
+  text-decoration: underline;
+}
+#usage-toggle::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+#usage-toggle[aria-expanded="true"]::after {
+  transform: translateY(2px) rotate(225deg);
+}
+.period {
+  border-left: 1px solid var(--line);
+  padding-left: 24px;
+}
+.period strong {
+  display: block;
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.period p {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.35em;
+}
+.period span + span::before {
+  content: "·";
+  margin-right: 0.35em;
+}
+@media (max-width: 560px), (801px <= width <= 930px) {
+  .period p {
+    flex-direction: column;
+  }
+  .period span + span::before {
+    content: none;
+  }
+}
+#usage-info,
+#usage-error {
+  grid-column: 1 / -1;
+}
+#usage-info {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 800px) {
+  .usage {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 14px;
+    align-items: start;
+  }
+  .usage-intro {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .period {
+    border: none;
+    padding: 0;
+    overflow-wrap: anywhere;
+  }
+  #usage-info {
+    align-items: start;
+    flex-direction: column;
+  }
+}
 fieldset {
   border: 0;
   padding: 0;
