@@ -600,6 +600,41 @@ footer .brand {
 footer span {
   margin-right: auto;
 }
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: inherit;
+}
+.policy {
+  max-width: 680px;
+  padding-block: clamp(44px, 7vw, 90px);
+  font-size: clamp(16px, 1.4vw, 18px);
+  line-height: 1.65;
+  color: var(--body);
+  overflow-wrap: anywhere;
+}
+.policy h1,
+.policy h2,
+.policy strong {
+  color: var(--ink);
+}
+.policy h1 {
+  font-size: clamp(45px, 6vw, 76px);
+}
+.policy h2 {
+  margin-top: 1.35em;
+  font-size: clamp(28px, 3vw, 38px);
+  line-height: 1.08;
+  text-wrap: balance;
+}
+.policy p {
+  margin-top: 1em;
+}
+.policy .updated {
+  color: var(--quiet);
+  font-size: 14px;
+  margin-block: 12px 32px;
+}
 
 @media (max-width: 1030px) {
   .wrap {
@@ -706,7 +741,8 @@ footer span {
     margin-top: 12px;
   }
   footer {
-    gap: 17px;
+    flex-wrap: wrap;
+    gap: 14px 17px;
   }
 }
 @media (max-width: 580px) {
@@ -883,10 +919,15 @@ footer span {
     gap: 14px 0;
     padding-block: 25px;
   }
-  footer span,
-  footer a:last-child {
+  footer span {
     justify-self: end;
     margin-right: 0;
+  }
+  .footer-links {
+    grid-column: 1 / -1;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 13px;
   }
 }
 @media (max-width: 375px) {

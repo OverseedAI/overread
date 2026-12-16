@@ -51,6 +51,8 @@ Overread estimates word positions on your device using pauses in the audio and t
 
 ## Privacy and limits
 
+Read [Overread’s privacy policy](https://overread.overseed.ai/privacy/) for details on data sharing, retention and deletion.
+
 - Audio generation sends the passage, queued passages, voice and delivery instructions to OpenAI. Review selections on sensitive pages. Automatic extraction uses the page structure and can include unrelated text. The model has no tools. No microphone permission.
 - The service worker exchanges your project key for short-lived credentials. The API key stays in extension session storage unless you choose to remember it. Local encryption uses key material in the same profile and cannot protect against profile compromise. Forget key clears credentials and settings. Instructions expire with the browser session.
 - PDFs render locally. Pen strokes persist locally by document hash. Download an annotated copy to share them. Scanned documents require OCR elsewhere. Large PDFs are rendered in memory and can use substantial RAM.
