@@ -15,8 +15,8 @@
   const noise = [
     /\b(?:ads?|advert(?:s|isements?)?|sponsor(?:ed)? (?:promo|banner|block)|promotion|promo block)\b/,
     /\b(?:byline|author (?:box|bio|info)|(?:post|article|story|entry) (?:meta|actions|tools))\b/,
-    /\b(?:breadcrumbs?|site (?:header|footer|nav)|sidebar|pagination|table of contents|toc)\b/,
-    /\b(?:related (?:posts?|stories|articles?|links?|content)|recommended|recommendations|comments?|replies)\b/,
+    /\b(?:breadcrumbs?|site (?:header|footer|nav)|side ?bar|pagination|table of contents|toc)\b/,
+    /\b(?:related|read next|more stories|recommended|recommendations|comments?|replies)\b/,
     /\b(?:share|sharing|social (?:links|media|buttons)|newsletter|subscribe|subscription (?:box|form)|sign up|signup)\b/,
     /\b(?:cookie (?:banner|notice|consent)|sr only|visually hidden|screen reader only)\b/,
   ];
@@ -27,6 +27,8 @@
   const article = 'article,[role="article"]';
   const main = 'main,[role="main"]';
   const articleBody = '[itemprop~="articleBody" i]';
+  const landmarks = [main, articleBody].join(",");
+  const anchors = [headings, "a"].join(",");
   const container = [article, main, articleBody, "section,div,body,td"].join(
     ",",
   );
@@ -38,8 +40,10 @@
 
   // Bound the signals to words, so "ad" doesn't exclude "adventure" or "read".
   function hints(el) {
+    // Anchor IDs often come from the prose (e.g. "comments-in-code").
+    // Still check classes so visually hidden permalink labels stay silent.
     return [
-      el.id,
+      el.id && !el.matches(anchors) ? el.id : "",
       el.getAttribute("class"),
       el.getAttribute("data-testid"),
       el.getAttribute("aria-label"),
@@ -52,7 +56,7 @@
   }
   function isClutter(el) {
     if (el.matches(excluded)) return true;
-    if (el.matches(main + "," + articleBody)) return false;
+    if (el.matches(landmarks)) return false;
     if (el.matches("time") && !el.closest("p,li,blockquote")) return true;
     const label = hints(el);
     return (
@@ -123,12 +127,21 @@
     return blocks;
   }
 
-  function priority(el) {
-    if (el.matches(articleBody)) return 3;
-    if (prose.test(hints(el))) return 1.8;
-    if (el.matches(article)) return 1.55;
-    if (el.matches(main)) return 1.12;
-    return el === document.body ? 0.8 : 1;
+  function priority(el, candidate) {
+    const label = hints(el);
+    let weight = el === document.body ? 0.8 : 1;
+    if (el.matches(articleBody)) weight = 3;
+    else if (prose.test(label)) weight = 1.8;
+    else if (el.matches(article)) weight = 1.55;
+    else if (el.matches(main)) weight = 1.12;
+    if (el.closest(main)) weight *= 1.15;
+    if (candidate.headline) weight *= 1.2;
+    if (
+      /\b(?:teaser|(?:post|article|story) (?:card|preview))\b/.test(label) ||
+      (candidate.linkedHeading && !candidate.headline && el.matches(article))
+    )
+      weight *= 0.35;
+    return weight;
   }
 
   // Give paragraphs a vote for each enclosing region, strongest nearby.
@@ -136,9 +149,15 @@
   // ten teaser cards cannot collectively outscore the story they surround.
   function choose(blocks) {
     const scores = new Map();
+    const pageTitle = document.title.toLowerCase().replace(/\s+/g, " ");
     for (const b of blocks) {
       const text = b.text.trim();
       const density = Math.min(1, b.linked / text.length);
+      const heading = b.el.matches(headings);
+      const primary = b.el.matches(headline) && density < 0.85;
+      const title = primary && text.toLowerCase().replace(/\s+/g, " ");
+      const titleMatch =
+        title && title.length >= 6 && pageTitle.includes(title);
       const punctuation = Math.min(
         6,
         text.match(/[.,;:!?。！？]/g)?.length || 0,
@@ -151,15 +170,41 @@
       let depth = 0;
       for (let el = b.el; el; el = el.parentElement) {
         if (!el.matches(container)) continue;
-        scores.set(el, (scores.get(el) || 0) + value / (1 + depth * 0.4));
+        let candidate = scores.get(el);
+        if (!candidate) {
+          candidate = { score: 0, titleLength: 0 };
+          scores.set(el, candidate);
+        }
+        candidate.score += value / (1 + depth * 0.4);
+        candidate.hasText ||= !heading;
+        candidate.headline ||= primary;
+        if (titleMatch)
+          candidate.titleLength = Math.max(candidate.titleLength, title.length);
+        candidate.linkedHeading ||= heading && density >= 0.85;
         if (el.matches(article)) break;
         depth++;
       }
     }
+    // Infinite-scroll feeds can append a much longer article below the one
+    // the user opened. Rank regions inside the matching story when possible.
+    let current,
+      matchedLength = 0;
+    for (const [el, candidate] of scores) {
+      if (
+        candidate.titleLength > matchedLength &&
+        candidate.hasText &&
+        el.matches(article)
+      ) {
+        current = el;
+        matchedLength = candidate.titleLength;
+      }
+    }
     let best,
       highest = -1;
-    for (const [el, value] of scores) {
-      const score = value * priority(el);
+    for (const [el, candidate] of scores) {
+      if (!candidate.hasText) continue;
+      if (current && el.closest(article) !== current) continue;
+      const score = candidate.score * priority(el, candidate);
       if (score > highest) {
         highest = score;
         best = el;
@@ -191,6 +236,8 @@
     const usable = blocks.filter(({ el, text, linked }) => {
       const line = text.trim();
       if (!/[\p{L}\p{N}]/u.test(line)) return false;
+      if (el.matches("header") && /^by\s/i.test(line) && line.length < 100)
+        return false;
       if (linked >= line.length * 0.85 && !el.matches(headings)) return false;
       if (
         line.length < 130 &&

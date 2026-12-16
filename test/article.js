@@ -36,6 +36,41 @@ const fixtures = [
     ].join(" "),
   },
   {
+    name: "uses the page title to pick a short story among longer articles",
+    html: `
+      <title>A new station opens | Community News</title>
+      <main>
+        <article><h1>Community News</h1><p>Our local news highlights for the week.</p></article>
+        <article>
+          <h2><a href="/coast">Discover the coast</a></h2>
+          <p>Our reporters have put together a special guide for anyone looking to head to the coast over the holidays. Read our seaside guide for memorable day trips, restaurants and places to stay.</p>
+        </article>
+        <article>
+          <header><h1>A new
+            station opens</h1><time>Today</time><span>By Jane Doe</span></header>
+          <p>Service starts on Friday. The first train departs at noon.</p>
+          <div class="related"><h2>Train travel</h2><p>Find another route across town.</p></div>
+        </article>
+        <article>
+          <h1>More trains on weekends</h1>
+          <p>Starting in September, the trains will run more frequently on Saturdays and Sundays. A revised schedule will be released soon.</p>
+        </article>
+      </main>`,
+    expected:
+      "A new station opens Service starts on Friday. The first train departs at noon.",
+  },
+  {
+    name: "keeps linked section headings and prose with UI words in the IDs",
+    html: `
+      <main><h1>Reader</h1><div class="prose">
+        <h2><a href="#setup">Setup</a></h2><p>Choose a voice from the list.</p>
+        <h2 id="comments-in-code">Comments in code<a class="sr-only" href="#comments-in-code">Link to heading</a></h2>
+        <p>Add a <a id="share" href="/examples">short description</a> of the feature.</p>
+      </div></main>`,
+    expected:
+      "Reader Setup Choose a voice from the list. Comments in code Add a short description of the feature.",
+  },
+  {
     name: "finds prose in generic containers and keeps inline links",
     html: `
       <nav><a href="#home">Home</a> <a href="#trips">Trips</a></nav>
@@ -159,7 +194,12 @@ const fixtures = [
   },
   {
     name: "does not narrate a menu when there is no story",
-    html: '<header><nav>Home About</nav></header><main><a href="/signup">Sign up</a><button>Subscribe</button></main>',
+    html: `
+      <header><h1>News</h1><nav>Home About</nav></header>
+      <main>
+        <h2><a href="/local">Local</a></h2><h2><a href="/weather">Weather</a></h2>
+        <a href="/signup">Sign up</a><button>Subscribe</button>
+      </main>`,
     expected: "",
   },
 ];
