@@ -3,8 +3,12 @@ const retention = 30 * day;
 
 // Only fresh API responses use this path. Playback and preview cache hits
 // don't reach the websocket. Accounting failures mustn't interrupt audio.
-export function reportUsage(clip) {
-  chrome.runtime.sendMessage({ action: "recordUsage", clip }).catch(() => {});
+export async function reportUsage(clip) {
+  try {
+    await chrome.runtime.sendMessage({ action: "recordUsage", clip });
+  } catch {
+    // Closing a preview or reloading the extension can invalidate its context.
+  }
 }
 
 export function summarize(entries, now = Date.now()) {
@@ -33,16 +37,21 @@ function transact(run) {
     open.onerror = () => reject(open.error);
     open.onsuccess = () => {
       const db = open.result;
-      const tx = db.transaction("clips", "readwrite");
-      const store = tx.objectStore("clips");
-      const now = Date.now();
-      // Keys are [millisecond, unique id]. The first key of the next
-      // millisecond excludes every clip at the exact 30-day cutoff.
-      store.delete(IDBKeyRange.upperBound([now - retention + 1], true));
-      const request = run(store, now);
-      tx.oncomplete = () => resolve(request.result);
-      tx.onabort = () => reject(tx.error);
-      db.close();
+      try {
+        const tx = db.transaction("clips", "readwrite");
+        const store = tx.objectStore("clips");
+        const now = Date.now();
+        // Keys are [millisecond, unique id]. The first key of the next
+        // millisecond excludes every clip at the exact 30-day cutoff.
+        store.delete(IDBKeyRange.upperBound([now - retention + 1], true));
+        const request = run(store, now);
+        tx.oncomplete = () => resolve(request.result);
+        tx.onabort = () => reject(tx.error);
+      } catch (error) {
+        reject(error);
+      } finally {
+        db.close();
+      }
     };
   });
 }

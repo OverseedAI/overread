@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { summarize } from "../usage.js";
+import { reportUsage, summarize } from "../usage.js";
 import { generationCost } from "../pricing.js";
 import { narrate } from "../realtime.js";
 
@@ -89,6 +89,39 @@ test("generationCost rounds fallback token counts up independently", () => {
 
 test("generationCost returns null for an unknown model", () => {
   assert.equal(generationCost("unknown-model", undefined, fallback), null);
+});
+
+test("a Realtime response already includes reasoning in text output", () => {
+  const usage = {
+    input_tokens: 91,
+    output_tokens: 195,
+    output_token_details: {
+      text_tokens: 86,
+      audio_tokens: 109,
+      reasoning_tokens: 52,
+    },
+  };
+  assertCost(generationCost(mini, usage, fallback), 0.002441);
+});
+
+test("a disconnected usage reporter cannot interrupt playback", async (t) => {
+  const previous = globalThis.chrome;
+  t.after(() => {
+    if (previous === undefined) delete globalThis.chrome;
+    else globalThis.chrome = previous;
+  });
+  globalThis.chrome = {
+    runtime: {
+      sendMessage() {
+        throw Error("Extension context invalidated");
+      },
+    },
+  };
+  await reportUsage(entry(0, 0.002, 12, 5));
+  globalThis.chrome.runtime.sendMessage = async () => {
+    throw Error("Port closed");
+  };
+  await reportUsage(entry(0, 0.002, 12, 5));
 });
 
 test("only generated audio or reported usage counts, even on disconnect", async (t) => {
