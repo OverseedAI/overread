@@ -29,6 +29,41 @@ try {
   );
   await p.goto(root + "options.html");
   await p.waitForTimeout(300);
+  if (await p.evaluate(() => CSS.supports("appearance", "base-select"))) {
+    const voice = p.locator("#voice");
+    const original = await voice.inputValue();
+    const next = original === "cedar" ? "marin" : "cedar";
+    const assertPicker = async (open, gesture) => {
+      // CSS can leave all the options painted even when :open is false.
+      const state = await voice.evaluate((select) => ({
+        open: select.matches(":open"),
+        visible: [...select.options].filter((o) => o.getClientRects().length)
+          .length,
+      }));
+      assert.deepEqual(state, { open, visible: open ? 10 : 0 }, gesture);
+    };
+    const clickVoice = () => voice.click({ timeout: 2500 });
+    await assertPicker(false, "on settings load");
+    await clickVoice();
+    await assertPicker(true, "on first click");
+    await p.keyboard.press("Escape");
+    await assertPicker(false, "after Escape");
+    await clickVoice();
+    await p.mouse.click(1, 1);
+    await assertPicker(false, "after outside click");
+    await clickVoice();
+    await clickVoice();
+    await assertPicker(false, "after clicking the field again");
+    assert.equal(await voice.inputValue(), original);
+    await clickVoice();
+    await voice
+      .locator('option[value="' + next + '"]')
+      .click({ timeout: 2500 });
+    await assertPicker(false, "after selecting a voice");
+    assert.equal(await voice.inputValue(), next);
+    await voice.selectOption(original);
+    console.log("Settings voice picker opening, selection and dismissal OK");
+  }
   await p.fill("#key", process.env.OPENAI_API_KEY || "sk-test-only");
   await p.check("#consent");
   await p.check("#remember");

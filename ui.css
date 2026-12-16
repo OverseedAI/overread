@@ -288,6 +288,9 @@ input[type="range"] {
     font:
       14px/1.4 system-ui,
       sans-serif;
+  }
+  /* A permanent display override paints the options even when closed. */
+  .voice-picker:open::picker(select) {
     display: grid;
     grid-template-columns: 1fr 1fr;
   }
