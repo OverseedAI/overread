@@ -180,6 +180,26 @@ test("landing page", async (t) => {
         scrollWidth <= clientWidth,
         `page scroll width ${scrollWidth} exceeds viewport width ${clientWidth}`,
       );
+
+      await page.getByRole("link", { name: "Privacy", exact: true }).click();
+      assert.equal(page.url(), new URL("privacy/", siteUrl).href);
+      // file:// shows a directory listing instead of serving its index.
+      await page.goto(new URL("index.html", page.url()).href);
+      await page.evaluate(() => document.fonts.ready);
+      assert.equal(
+        await page.locator('link[rel="canonical"]').getAttribute("href"),
+        "https://overread.overseed.ai/privacy/",
+      );
+      assert.equal(await page.locator("h1").innerText(), "Privacy policy");
+      assert.ok(
+        await page.getByRole("link", { name: "hal@overseed.ai" }).isVisible(),
+      );
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+        "privacy policy fits the viewport",
+      );
       assert.deepEqual(errors, []);
     });
   }

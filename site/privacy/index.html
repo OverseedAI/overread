@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Privacy policy for Overread</title>
+    <meta
+      name="description"
+      content="How the Overread browser extension handles your reading material, OpenAI API key, audio, and usage history."
+    />
+    <link rel="canonical" href="https://overread.overseed.ai/privacy/" />
+    <link rel="icon" type="image/svg+xml" href="../icon.svg" />
+    <link rel="stylesheet" href="../style.css" />
+  </head>
+  <body>
+    <header class="wrap mast">
+      <a class="brand" href="../">
+        <img width="40" height="40" src="../icon.svg" alt="" />Overread
+      </a>
+      <a class="guide" href="https://github.com/OverseedAI/overread"
+        >Source code</a
+      >
+    </header>
+    <main class="wrap policy">
+      <h1>Privacy policy</h1>
+      <p class="updated">Effective December 16, 2026</p>
+      <p>
+        Overread is a browser extension by Overseed AI. When you ask it to read
+        aloud, it sends text directly from your browser to OpenAI using your API
+        account. Overseed AI does not receive your reading material, API key,
+        audio, or usage history.
+      </p>
+
+      <h2>What Overread reads</h2>
+      <p>
+        When you use Overread on a tab, it checks the page address and title and
+        finds the article or selected text. It counts words and estimates the
+        cost on your device. Automatic detection can include nearby text. Select
+        just the passage you want to share on sensitive pages, including emails
+        and messages. During reading, the player responds locally to double
+        clicks on words and manual scrolling so you can seek and control how the
+        page follows the audio.
+      </p>
+      <p>
+        The reader opens pasted text and local PDFs on your device. For a web
+        PDF, it asks for access to the site before fetching the file from its
+        original address. You can revoke that access in your browser’s extension
+        settings. Overread does not monitor your browsing history or use your
+        microphone.
+      </p>
+
+      <h2>What goes to OpenAI</h2>
+      <p>
+        After you agree to sharing and start narration or preview a voice,
+        Overread uses your API key over HTTPS to request a short-lived
+        credential from OpenAI. It sends your model and voice choices, reading
+        instructions, and text over encrypted connections. Previews use a sample
+        sentence. For a PDF, Overread sends only the text to be narrated. The
+        file and your pen marks stay on your device.
+      </p>
+      <p>
+        The extension can send up to two passages ahead for smoother playback.
+        OpenAI returns audio, a transcript, and usage information. Overread
+        estimates word timing locally. OpenAI bills your API account and handles
+        requests under its
+        <a href="https://developers.openai.com/api/docs/guides/your-data"
+          >API data controls and retention policies</a
+        >. Clearing local data does not delete records held by OpenAI.
+      </p>
+
+      <h2>What stays in your browser</h2>
+      <p>
+        <strong>Key and settings.</strong> Your preferences stay in this browser
+        profile. When the browser session ends, Overread forgets your reading
+        instructions and, by default, your key. A remembered key is encrypted
+        locally. Someone with access to your profile may be able to recover it.
+        Choose <strong>Forget key</strong> in Overread settings to remove the
+        key and reset your preferences.
+      </p>
+      <p>
+        <strong>Text and audio.</strong> Overread briefly uses session storage
+        to move pasted text into the reader. It keeps passages, transcripts, and
+        generated audio in memory for playback and replay. Stop playback, then
+        choose <strong>Clear audio cache</strong> to discard cached clips.
+      </p>
+      <p>
+        <strong>Usage.</strong> To show 7-day and 30-day totals, Overread saves
+        each generation’s time, estimated cost, word count, audio duration, and
+        whether it was a preview. These records contain no page addresses or
+        reading text. Overread discards records older than 30 days when it next
+        reads or updates the history. Open <strong>Details</strong> under Usage
+        and spending and choose <strong>Clear usage history</strong> to delete
+        the records sooner.
+      </p>
+      <p>
+        <strong>PDF annotations.</strong> Overread saves pen strokes locally
+        under a fingerprint of the document so they reappear when you reopen it.
+        Use the eraser to remove marks. Uninstalling the extension clears its
+        local data. Copies you downloaded remain on your device.
+      </p>
+
+      <h2>How we use data</h2>
+      <p>
+        Overread uses data only to provide the reading features described above.
+        We do not sell user data or use it for advertising, credit decisions, or
+        unrelated analytics. Overread’s use and transfer of information received
+        from Google APIs complies with the Chrome Web Store User Data Policy,
+        including the
+        <a
+          href="https://developer.chrome.com/docs/webstore/program-policies/limited-use"
+          >Limited Use requirements</a
+        >.
+      </p>
+      <p>
+        For privacy questions, contact Overseed AI at
+        <a href="mailto:hal@overseed.ai">hal@overseed.ai</a>.
+      </p>
+    </main>
+  </body>
+</html>
