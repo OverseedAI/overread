@@ -29,6 +29,66 @@ try {
   );
   await p.goto(root + "options.html");
   await p.waitForTimeout(300);
+  const issuesUrl = "https://github.com/OverseedAI/overread/issues";
+  await ctx.route(/^https?:\/\/(?:[^/]+\.)?github\.com\//, (route) =>
+    route.fulfill({ contentType: "text/html", body: "GitHub issues fixture" }),
+  );
+  const feedback = p.getByRole("link", {
+    name: "Feedback & issues on GitHub",
+    exact: true,
+  });
+  await feedback.waitFor({ state: "visible", timeout: 3500 });
+  assert.equal(await feedback.getAttribute("href"), issuesUrl);
+  assert.equal(await feedback.getAttribute("target"), "_blank");
+  assert.equal(await feedback.getAttribute("rel"), "noopener noreferrer");
+  const key = p.locator("#key");
+  const originalKey = await key.inputValue();
+  await key.fill("sk-unsaved-feedback-test");
+  const [issuesTab] = await Promise.all([
+    ctx.waitForEvent("page", { timeout: 3500 }),
+    feedback.click({ timeout: 3500 }),
+  ]);
+  await issuesTab.waitForURL(issuesUrl, { timeout: 3500 });
+  assert.equal(p.url(), root + "options.html");
+  assert.equal(await key.inputValue(), "sk-unsaved-feedback-test");
+  await issuesTab.close();
+  await key.fill(originalKey);
+  console.log("Settings feedback link opens separately and preserves edits OK");
+  if (await p.evaluate(() => CSS.supports("appearance", "base-select"))) {
+    const voice = p.locator("#voice");
+    const original = await voice.inputValue();
+    const next = original === "cedar" ? "marin" : "cedar";
+    const assertPicker = async (open, gesture) => {
+      // CSS can leave all the options painted even when :open is false.
+      const state = await voice.evaluate((select) => ({
+        open: select.matches(":open"),
+        visible: [...select.options].filter((o) => o.getClientRects().length)
+          .length,
+      }));
+      assert.deepEqual(state, { open, visible: open ? 10 : 0 }, gesture);
+    };
+    const clickVoice = () => voice.click({ timeout: 2500 });
+    await assertPicker(false, "on settings load");
+    await clickVoice();
+    await assertPicker(true, "on first click");
+    await p.keyboard.press("Escape");
+    await assertPicker(false, "after Escape");
+    await clickVoice();
+    await p.mouse.click(1, 1);
+    await assertPicker(false, "after outside click");
+    await clickVoice();
+    await clickVoice();
+    await assertPicker(false, "after clicking the field again");
+    assert.equal(await voice.inputValue(), original);
+    await clickVoice();
+    await voice
+      .locator('option[value="' + next + '"]')
+      .click({ timeout: 2500 });
+    await assertPicker(false, "after selecting a voice");
+    assert.equal(await voice.inputValue(), next);
+    await voice.selectOption(original);
+    console.log("Settings voice picker opening, selection and dismissal OK");
+  }
   await p.fill("#key", process.env.OPENAI_API_KEY || "sk-test-only");
   await p.check("#consent");
   await p.check("#remember");
@@ -59,7 +119,7 @@ try {
     const target = { tabId: tab.id };
     await chrome.scripting.executeScript({
       target,
-      files: ["player.js", "content.js"],
+      files: ["player.js", "article.js", "content.js"],
     });
     const [result] = await chrome.scripting.executeScript({
       target,
@@ -97,6 +157,16 @@ try {
     console.log(await r.innerText("#status"));
     throw e;
   });
+  const documentEstimate = () =>
+    r.evaluate(async () => {
+      await globalThis.startOverread(true);
+      const host = document.querySelector("[data-overread-player]");
+      const root = chrome.dom.openOrClosedShadowRoot(host);
+      const line = root.querySelector("[data-cost]").textContent;
+      root.querySelector('[data-act="stop"]').click();
+      return line;
+    });
+  assert.match(await documentEstimate(), /7 words · document/);
   await r.click("#pen");
   const box = await r.locator("canvas").first().boundingBox();
   await r.mouse.move(box.x + 100, box.y + 100);
@@ -110,7 +180,14 @@ try {
   await r.click("#download");
   const file = await downloading;
   assert.equal(await file.failure(), null);
-  console.log("PDF text, pen, undo, redo and export OK");
+  await r.goto(root + "reader.html?text");
+  await r.fill(
+    "#paste",
+    "A short first paragraph.\n\nAnother paragraph below.",
+  );
+  await r.click("#show-text");
+  assert.match(await documentEstimate(), /7 words · document/);
+  console.log("PDF and pasted text counts, pen, undo, redo and export OK");
   if (process.env.OPENAI_API_KEY) {
     const tab = ctx.waitForEvent("page", { timeout: 5000 });
     await p.fill(

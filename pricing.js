@@ -1,3 +1,5 @@
+import { estimatedSeconds } from "./timing.js";
+
 // Standard USD per million tokens, checked 2026-12-14.
 // https://developers.openai.com/api/docs/pricing
 const prices = {
@@ -10,7 +12,7 @@ export function estimate(stats, { model, precise, instructions = "" }) {
   if (!rates || !stats?.words) return null;
   const { words, chars, passages, scope } = stats;
   // Same initial pacing as Playback. Speed is applied locally, after billing.
-  const seconds = words * 0.38;
+  const seconds = estimatedSeconds(words);
   const text = Math.ceil(chars / 4);
   const input = text + passages * (80 + Math.ceil(instructions.length / 4));
   // One assistant audio token per 50 ms, plus the transcript.
@@ -18,5 +20,5 @@ export function estimate(stats, { model, precise, instructions = "" }) {
     (input * rates.input + text * rates.text + seconds * 20 * rates.audio) /
       1e6 +
     (precise ? (seconds / 60) * 0.006 : 0);
-  return { usd, scope, model, precise };
+  return { usd, words, scope, model, precise };
 }

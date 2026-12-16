@@ -63,13 +63,24 @@ body {
   display: none !important;
 }
 .masthead {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: 14px;
   margin-bottom: 18px;
 }
 .masthead img {
   border-radius: 12px;
+}
+.feedback {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  text-decoration: none;
+}
+.feedback svg {
+  color: var(--mute);
+  flex: none;
 }
 h1 {
   font-size: 26px;
@@ -102,16 +113,22 @@ fieldset {
 }
 fieldset + fieldset {
   border-top: 1px solid var(--line);
-  padding-top: 16px;
+  padding-top: 14px;
 }
 legend {
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--mute);
+  float: left;
+  width: 100%;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
   padding: 0;
   margin-bottom: 12px;
+}
+legend + * {
+  clear: both;
+}
+fieldset > :last-child {
+  margin-bottom: 0;
 }
 .field {
   display: block;
@@ -167,6 +184,7 @@ textarea:focus {
 }
 input[type="range"] {
   width: 100%;
+  margin: 0;
   accent-color: var(--accent);
 }
 .ticks {
@@ -175,14 +193,171 @@ input[type="range"] {
   font-size: 12px;
   color: var(--mute);
 }
-.grid2 {
+#key.has-key::placeholder {
+  color: var(--text);
+  letter-spacing: 2px;
+}
+.models {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.model {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  align-content: start;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--field);
+  border: 1px solid var(--line);
+  font-size: 14px;
+  cursor: pointer;
+}
+.model:hover,
+.model:has(:checked) {
+  border-color: var(--accent);
+}
+.model:has(:checked) {
+  background: var(--accent-soft);
+}
+.model input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.rate,
+.model .hint {
+  grid-column: 1/-1;
+}
+.rate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 5px;
+}
+.unit {
+  font-size: 12px;
+  color: var(--mute);
+  white-space: nowrap;
+}
+.price:empty + .unit {
+  display: none;
+}
+.price {
+  font-size: 19px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+#estimate {
+  margin: 10px 0 0;
+}
+.preview-row .voice-picker {
+  flex: 1 1 130px;
+  min-width: 0;
+}
+
+/* Use the browser's keyboard navigation and light dismissal. Older Chromium
+   keeps the platform picker with the same optgroups. */
+@supports (appearance: base-select) {
+  .voice-picker,
+  .voice-picker::picker(select) {
+    appearance: base-select;
+    cursor: pointer;
+  }
+  .voice-picker {
+    align-items: center;
+    gap: 8px;
+  }
+  .voice-picker::picker-icon {
+    content: "";
+    width: 8px;
+    height: 8px;
+    margin: 0 5px 4px auto;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+  .voice-picker:open::picker-icon {
+    transform: rotate(225deg);
+    margin-block: 4px 0;
+  }
+  .voice-picker::picker(select) {
+    width: max(anchor-size(width), 272px);
+    max-width: calc(100vw - 16px);
+    max-height: min(320px, 90vh);
+    overflow: auto;
+    margin-block: 6px;
+    padding: 6px;
+    border: 1px solid color-mix(in srgb, var(--mute) 30%, var(--line));
+    border-radius: 12px;
+    background: var(--card);
+    color: var(--text);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 22%);
+    font:
+      14px/1.4 system-ui,
+      sans-serif;
+  }
+  /* A permanent display override paints the options even when closed. */
+  .voice-picker:open::picker(select) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .voice-picker optgroup {
+    padding: 0 5px;
+    min-width: 0;
+  }
+  .voice-picker optgroup + optgroup {
+    border-left: 1px solid var(--line);
+  }
+  .voice-picker optgroup legend {
+    float: none;
+    margin: 0;
+    letter-spacing: normal;
+    display: block;
+    padding: 6px 9px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--mute);
+  }
+  .voice-picker option {
+    border-radius: 7px;
+    padding: 7px 9px;
+    cursor: pointer;
+    font-weight: 450;
+  }
+  .voice-picker option::checkmark {
+    order: 1;
+    margin-left: auto;
+    color: var(--accent-strong);
+  }
+  .voice-picker option:checked {
+    background: var(--accent-soft);
+    font-weight: 650;
+  }
+  .voice-picker option:hover {
+    background: color-mix(in srgb, var(--mute) 17%, transparent);
+  }
+  .voice-picker option:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
 }
 @media (max-width: 520px) {
-  .grid2 {
+  .models {
     grid-template-columns: 1fr;
+  }
+  .split,
+  .preview-row {
+    flex-wrap: wrap;
+  }
+  .tips dl > div {
+    flex-wrap: wrap;
+  }
+  code {
+    overflow-wrap: anywhere;
   }
   .card {
     padding: 18px;
@@ -315,7 +490,7 @@ input[type="range"] {
 .cols {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0 32px;
+  gap: 0 40px;
   align-items: start;
 }
 .cols > .col {
@@ -353,6 +528,14 @@ input[type="range"] {
   font-size: 12px;
 }
 @media (max-width: 600px) {
+  .masthead {
+    grid-template-columns: auto 1fr;
+    row-gap: 10px;
+  }
+  .feedback {
+    grid-column: 2;
+    justify-self: start;
+  }
   .actions {
     flex-wrap: wrap;
   }
@@ -476,18 +659,30 @@ code {
     transition: none !important;
   }
 }
-/* Voice preview: sits under the voice and model pickers. */
+
 .preview-row {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: -2px 0 14px;
+  margin-bottom: 6px;
 }
-.preview-row .btn.sm {
+/* Keep both labels in the same grid cell so the wider one always sets the hit area. */
+#preview {
+  display: grid;
+  flex: none;
+  place-items: center;
   white-space: nowrap;
 }
+#preview span {
+  grid-area: 1 / 1;
+}
+#preview.previewing span:first-child,
+#preview:not(.previewing) span:last-child {
+  visibility: hidden;
+}
 .preview-msg {
-  font-size: 12px;
+  display: block;
+  margin: 0 0 16px;
   min-width: 0;
 }
 .preview-msg.ok {

@@ -1,3 +1,8 @@
+// Before audio arrives, use the same pace for the timeline and price estimate.
+export function estimatedSeconds(words) {
+  return words * 0.38;
+}
+
 export function position(lengths, seconds) {
   for (let i = 0; i < lengths.length; i++) {
     if (seconds < lengths[i] || i === lengths.length - 1)

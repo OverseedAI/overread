@@ -1,5 +1,5 @@
 import { narrate } from "./realtime.js";
-import { position, timing } from "./timing.js";
+import { estimatedSeconds, position, timing } from "./timing.js";
 const send = (m) => chrome.runtime.sendMessage(m);
 const cache = new Map();
 let active,
@@ -41,8 +41,15 @@ class Playback {
       error: "",
       jobs: new Map(),
     });
-    this.lengths = parts.map((p) => p.split(" ").length * 0.38);
+    this.counts = parts.map((p) => p.split(" ").length);
+    this.lengths = this.counts.map(estimatedSeconds);
     this.timer = setInterval(() => this.emit(), 150);
+  }
+  get ended() {
+    return (
+      this.index === this.parts.length - 1 &&
+      (this.element ? this.element.ended : this.offset === 1)
+    );
   }
   snapshot() {
     const {
@@ -63,7 +70,7 @@ class Playback {
           0,
           clip.starts.findLastIndex((t) => t <= local),
         )
-      : 0;
+      : (this.cuedWord ?? Math.floor(this.offset * this.counts[index]));
     const status = error
       ? "Paused"
       : !playing
@@ -78,6 +85,7 @@ class Playback {
       index,
       word,
       playing,
+      ended: this.ended,
       error,
       elapsed,
       duration,
@@ -169,7 +177,9 @@ class Playback {
     const token = (this.token = Symbol());
     this.unload();
     this.index = i;
-    this.offset = offset;
+    this.cuedWord = word;
+    this.offset = word === undefined ? offset : word / this.counts[i];
+    if (this.ended) this.playing = false;
     this.error = "";
     for (const [j, job] of this.jobs)
       if (j < i || j > i + 2) {
@@ -177,6 +187,8 @@ class Playback {
         this.jobs.delete(j);
       }
     this.emit();
+    // Scrubbing or changing voice while paused should not request new audio.
+    if (!this.playing) return;
     try {
       const clip = await this.load(i);
       if (this.token !== token || active !== this) return;
@@ -220,7 +232,7 @@ class Playback {
       for (const job of this.jobs.values()) job.ctrl.abort();
       this.jobs.clear();
       this.settings.voice = value;
-      return this.go(this.index, offset);
+      return this.go(this.index, offset, el ? undefined : this.cuedWord);
     }
     if (action === "stop") return this.stop();
     if (action === "follow") this.settings.follow = !!value;
@@ -238,8 +250,9 @@ class Playback {
     if (action === "toggle") {
       this.playing = !this.playing;
       if (!this.playing) el?.pause();
-      else if (el?.ended) return this.go(0);
-      else if (!el || this.error) return this.go(this.index, this.offset);
+      else if (this.ended) return this.go(0);
+      else if (!el || this.error)
+        return this.go(this.index, this.offset, this.cuedWord);
       else {
         el.play().catch((e) => {
           if (this.element === el && this.playing) this.fail(e);
@@ -278,9 +291,11 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
   } else if (m.action === "start") {
     active?.stop(active.client !== m.client);
     active = new Playback(m);
-    active.go(
-      ...position(active.lengths, (m.progress || 0) * sum(active.lengths)),
-    );
+    if (m.startAt) active.go(m.startAt.index, 0, m.startAt.word);
+    else
+      active.go(
+        ...position(active.lengths, (m.progress || 0) * sum(active.lengths)),
+      );
   } else if (m.action === "reset") {
     active?.stop();
     cache.clear();

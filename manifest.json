@@ -23,8 +23,7 @@
     "type": "module"
   },
   "action": {
-    "default_title": "Read with Overread",
-    "default_popup": "popup.html"
+    "default_title": "Open Overread player"
   },
   "options_page": "options.html",
   "commands": {

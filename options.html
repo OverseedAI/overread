@@ -12,9 +12,31 @@
       <header class="masthead">
         <img src="icon.svg" alt="" width="40" height="40" />
         <div>
-          <h1>Overread</h1>
+          <h1 id="set-h">Overread settings</h1>
           <p class="lede">Listen to articles, selections and PDFs.</p>
         </div>
+        <a
+          class="btn sm feedback"
+          href="https://github.com/OverseedAI/overread/issues"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-description="Opens in a new tab"
+        >
+          Feedback &amp; issues on GitHub
+          <svg
+            aria-hidden="true"
+            width="14"
+            height="14"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M3 13 13 3M4 3h9v9" />
+          </svg>
+        </a>
       </header>
 
       <section class="setup" id="setup" aria-labelledby="setup-h" hidden>
@@ -44,23 +66,21 @@
       </section>
 
       <form class="card" id="form" aria-labelledby="set-h" novalidate>
-        <h2 id="set-h">Settings</h2>
         <div class="cols">
           <div class="col">
             <fieldset>
-              <legend>OpenAI API key</legend>
+              <legend>OpenAI account</legend>
               <label class="field">
                 <span class="label"
                   >API key
-                  <span class="badge" id="key-badge" hidden
-                    >Key saved</span
-                  ></span
+                  <span class="badge" id="key-badge" hidden>Saved</span></span
                 >
                 <input
                   id="key"
                   type="password"
                   autocomplete="off"
                   spellcheck="false"
+                  aria-describedby="key-hint"
                   placeholder="sk-…"
                 />
                 <span class="hint" id="key-hint"
@@ -73,7 +93,8 @@
                   <span
                     ><strong>Remember key on this device</strong><br />
                     <span class="hint"
-                      >Otherwise it is kept only until the browser closes.</span
+                      >If unchecked, Overread forgets the key when you close the
+                      browser.</span
                     ></span
                   >
                 </label>
@@ -107,52 +128,85 @@
                 >
               </label>
             </fieldset>
+            <fieldset>
+              <legend>Highlighting</legend>
+              <label class="check">
+                <input id="follow" type="checkbox" />
+                <span
+                  ><strong>Follow along</strong><br /><span class="hint"
+                    >Scroll the page and highlight the passage being read.</span
+                  ></span
+                >
+              </label>
+              <label class="check">
+                <input id="precise" type="checkbox" />
+                <span
+                  ><strong>Precise word tracking</strong><br /><span
+                    class="hint"
+                    >Sends audio back to OpenAI for Whisper word timing at extra
+                    cost. After February 26, 2027, Overread uses estimated
+                    timing.</span
+                  ></span
+                >
+              </label>
+            </fieldset>
           </div>
 
           <div class="col">
             <fieldset>
-              <legend>Voice</legend>
-              <div class="grid2">
-                <label class="field">
-                  <span class="label">Voice</span>
-                  <select id="voice">
-                    <option value="alloy">Alloy</option>
-                    <option value="ash">Ash</option>
-                    <option value="ballad">Ballad</option>
-                    <option value="coral">Coral</option>
-                    <option value="echo">Echo</option>
-                    <option value="sage">Sage</option>
-                    <option value="shimmer">Shimmer</option>
-                    <option value="verse">Verse</option>
-                    <option value="marin">Marin</option>
-                    <option value="cedar">Cedar</option>
-                  </select>
+              <legend>Narration model</legend>
+              <div class="models">
+                <label class="model">
+                  <input
+                    type="radio"
+                    name="model"
+                    value="gpt-realtime-2.1-mini"
+                    checked
+                  />
+                  <strong>Realtime 2.1 mini</strong>
+                  <span class="rate"
+                    ><span class="price"></span>
+                    <span class="unit">/ 1,000 words</span></span
+                  >
+                  <span class="hint"
+                    >Fast, low-cost reading for everyday articles.</span
+                  >
                 </label>
-                <label class="field">
-                  <span class="label">Model</span>
-                  <select id="model">
-                    <option value="gpt-realtime-2.1-mini">
-                      2.1-mini · lower cost
-                    </option>
-                    <option value="gpt-realtime-2.1">
-                      2.1 · higher quality
-                    </option>
-                  </select>
+                <label class="model">
+                  <input type="radio" name="model" value="gpt-realtime-2.1" />
+                  <strong>Realtime 2.1</strong>
+                  <span class="rate"
+                    ><span class="price"></span>
+                    <span class="unit">/ 1,000 words</span></span
+                  >
+                  <span class="hint"
+                    >Try for complex text or detailed delivery
+                    instructions.</span
+                  >
                 </label>
               </div>
+              <p class="hint" id="estimate" aria-live="polite"></p>
+            </fieldset>
+            <fieldset>
+              <legend>Voice and playback</legend>
               <div class="preview-row">
-                <button class="btn sm" id="preview" type="button">
-                  Preview voice
+                <select
+                  id="voice"
+                  class="voice-picker"
+                  aria-label="Voice"
+                ></select>
+                <button class="btn" id="preview" type="button">
+                  <span>Preview voice</span>
+                  <span>Stop</span>
                 </button>
-                <span
-                  class="hint preview-msg"
-                  id="preview-msg"
-                  role="status"
-                  aria-live="polite"
-                  >Plays a short sample using OpenAI credits. No need to save
-                  first.</span
-                >
               </div>
+              <span
+                class="hint preview-msg"
+                id="preview-msg"
+                role="status"
+                aria-live="polite"
+                >Preview either model before saving. Uses OpenAI credits.</span
+              >
               <label class="field">
                 <span class="label"
                   >Default speed
@@ -178,26 +232,6 @@
                   placeholder="e.g. Calm, even pace. Skip citations in brackets."
                 ></textarea>
                 <span class="hint">Cleared when the browser closes.</span>
-              </label>
-              <label class="check">
-                <input id="follow" type="checkbox" />
-                <span
-                  ><strong>Follow along</strong><br /><span class="hint"
-                    >Scroll the page and highlight the passage being read.</span
-                  ></span
-                >
-              </label>
-              <label class="check">
-                <input id="precise" type="checkbox" />
-                <span
-                  ><strong>Precise word tracking</strong><br /><span
-                    class="hint"
-                    >Sends the generated audio back to OpenAI for transcription
-                    to time highlights more accurately. Adds cost. Uses Whisper
-                    word timestamps until February 26, 2027, then falls back to
-                    estimates.</span
-                  ></span
-                >
               </label>
             </fieldset>
           </div>
@@ -264,6 +298,6 @@
         </section>
       </div>
     </main>
-    <script src="options.js"></script>
+    <script type="module" src="options.js"></script>
   </body>
 </html>

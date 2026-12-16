@@ -1,4 +1,35 @@
-"use strict";
+import { estimate } from "./pricing.js";
+import { createVoicePicker } from "./voice-picker.js";
+
+createVoicePicker(document.getElementById("voice"));
+
+const modelChoices = document.querySelectorAll('input[name="model"]');
+const models = document.getElementById("form").elements.namedItem("model");
+
+function updatePrices() {
+  const precise = document.getElementById("precise").checked;
+  const instructions = document.getElementById("instructions").value;
+  const article = { words: 1000, chars: 6000, passages: 20 };
+  for (const choice of modelChoices) {
+    const cost = estimate(article, {
+      model: choice.value,
+      precise,
+      instructions,
+    });
+    choice.parentElement.querySelector(".price").textContent = cost
+      ? "US$" + cost.usd.toFixed(2)
+      : "Price unavailable";
+  }
+  document.getElementById("estimate").textContent =
+    (precise
+      ? "Estimates include precise tracking. "
+      : "Prices are estimates. ") +
+    "Both models support all 10 voices and reading instructions.";
+}
+for (const id of ["precise", "instructions"])
+  document.getElementById(id).addEventListener("input", updatePrices);
+updatePrices();
+
 (function () {
   var $ = function (id) {
     return document.getElementById(id);
@@ -11,7 +42,6 @@
     remember: $("remember"),
     forget: $("forget"),
     voice: $("voice"),
-    model: $("model"),
     instructions: $("instructions"),
     speed: $("speed"),
     speedOut: $("speed-out"),
@@ -71,13 +101,17 @@
       Math.round(parseFloat(els.speed.value) * 100) / 100 + "×";
   }
 
-  function setKeyPresent(present) {
+  function setKeyPresent(present, remembered) {
     state.keyPresent = present;
     renderSetup();
+    // A placeholder can never be submitted as a replacement credential.
+    els.key.placeholder = present ? "••••••••••••••••" : "sk-…";
+    els.key.classList.toggle("has-key", present);
+    els.keyBadge.textContent = remembered ? "Saved" : "This session";
     els.keyBadge.hidden = !present;
     els.forget.disabled = !present;
     els.keyHint.textContent = present
-      ? "Leave blank to keep your saved key."
+      ? "Paste a new key here to replace the current one."
       : "Required to read aloud. Starts with sk-.";
   }
 
@@ -97,19 +131,20 @@
         say(els.msg, (o && o.error) || "Could not load settings.", "err");
         return;
       }
-      setKeyPresent(!!o.keyPresent);
+      setKeyPresent(!!o.keyPresent, o.remember);
       els.remember.checked = !!o.remember;
       els.consent.checked = !!o.consent;
       state.consent = !!o.consent;
       renderSetup();
       setOption(els.voice, o.voice);
-      setOption(els.model, o.model);
+      if (o.model) models.value = o.model;
       els.instructions.value = o.instructions || "";
       var sp = Math.min(7, Math.max(0.75, Number(o.speed) || 1));
       els.speed.value = String(sp);
       setSpeedOut();
       els.follow.checked = o.follow !== false;
       els.precise.checked = !!o.precise;
+      updatePrices();
     });
   }
 
@@ -139,7 +174,7 @@
       remember: els.remember.checked,
       consent: els.consent.checked,
       voice: els.voice.value,
-      model: els.model.value,
+      model: models.value,
       instructions: els.instructions.value.trim(),
       speed: parseFloat(els.speed.value) || 1,
       follow: els.follow.checked,
@@ -148,7 +183,7 @@
     rpc({ action: "save", value: value }).then(function (r) {
       els.save.disabled = false;
       if (r && r.ok) {
-        if (value.key) setKeyPresent(true);
+        setKeyPresent(true, value.remember);
         els.key.value = "";
         state.consent = value.consent;
         renderSetup();
@@ -234,7 +269,7 @@
       if (active.url) URL.revokeObjectURL(active.url);
       active = null;
     }
-    button.textContent = "Preview voice";
+    button.classList.remove("previewing");
     message.textContent = text;
     message.classList.toggle("err", error);
   }
@@ -244,14 +279,14 @@
     if (!field("consent").checked)
       return stop("Check the sharing agreement before previewing.", true);
     const voice = field("voice").value,
-      model = field("model").value;
+      model = models.value;
     const instructions = field("instructions").value.trim().slice(0, 1000);
     const id = JSON.stringify([model, voice, instructions]);
     const job = (active = {
       controller: new AbortController(),
       audio: new Audio(),
     });
-    button.textContent = "Stop";
+    button.classList.add("previewing");
     message.classList.remove("err");
     message.textContent = "Preparing sample…";
     try {
@@ -295,7 +330,9 @@
       if (job === active) stop(e.message, true);
     }
   };
-  for (const id of ["voice", "model", "instructions", "key", "consent"])
+  for (const choice of modelChoices)
+    choice.addEventListener("input", () => stop());
+  for (const id of ["voice", "instructions", "key", "consent"])
     field(id).addEventListener("input", () => {
       if (id === "key" || id === "consent") samples.clear();
       stop();
