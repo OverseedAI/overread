@@ -1,5 +1,6 @@
 import { voiceGroups } from "./voice-picker.js";
 import { estimate } from "./pricing.js";
+import { estimatedSeconds } from "./timing.js";
 import { authorize, models, voices } from "./realtime.js";
 const { session, local } = chrome.storage;
 local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
@@ -239,6 +240,7 @@ async function route(m, s) {
       voice: settings.voice,
       speed: settings.speed,
       follow: settings.follow,
+      duration: estimatedSeconds(m.stats.words),
       cost: estimate(m.stats, settings),
     };
   }
@@ -248,6 +250,8 @@ async function route(m, s) {
       await chrome.runtime.openOptionsPage();
       return { setup: true };
     }
+    // Follow belongs to this reading. The settings page controls the default.
+    if (typeof m.follow === "boolean") settings.follow = m.follow;
     await ensureAudio();
     return audio({ ...m, id, settings, cost: estimate(m.stats, settings) });
   }

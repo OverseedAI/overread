@@ -1,5 +1,5 @@
 import { narrate } from "./realtime.js";
-import { position, timing } from "./timing.js";
+import { estimatedSeconds, position, timing } from "./timing.js";
 const send = (m) => chrome.runtime.sendMessage(m);
 const cache = new Map();
 let active,
@@ -41,7 +41,7 @@ class Playback {
       error: "",
       jobs: new Map(),
     });
-    this.lengths = parts.map((p) => p.split(" ").length * 0.38);
+    this.lengths = parts.map((p) => estimatedSeconds(p.split(" ").length));
     this.timer = setInterval(() => this.emit(), 150);
   }
   snapshot() {
@@ -78,6 +78,7 @@ class Playback {
       index,
       word,
       playing,
+      ended: !!element?.ended && index === this.parts.length - 1,
       error,
       elapsed,
       duration,

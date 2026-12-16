@@ -17,7 +17,9 @@ The floating player estimates one complete reading of the article, selection or 
 
 ## Playback
 
-Drag the player by its header. Minimize it, scrub the timeline, jump 15 seconds, change passages or double-click a word on the page. Speed changes from 0.75× to 7× use local playback. Option/Alt+Shift+Up or Down adjusts speed by 0.05× if the shortcut is available. Manual scrolling temporarily suspends automatic following.
+Choose a starting point before pressing **Play**. Scrub the timeline, jump 15 seconds, change passages or double-click a word on the page. These actions work locally until playback starts. Hover over the timeline to preview a time. A ring around Pause means audio is loading.
+
+Drag the player by its header or minimize it to keep just playback and progress visible. Speed changes from 0.75× to 7× use local playback. Option/Alt+Shift+Up or Down adjusts speed by 0.05× if the shortcut is available. Manual scrolling temporarily suspends automatic following.
 
 The player estimates duration until each passage arrives. Overread starts with a short opening passage and prepares the next one as the first audio arrives. It buffers up to two passages ahead. Click the toolbar icon again to expand the existing player without interrupting playback. Change voice and speed directly in the player. Changing voice regenerates the current passage and may incur additional charges. Slow connections or high playback speeds may cause buffering. Audio is cached in memory up to 96 MiB. Stop playback before clearing the cache to discard active buffers. Chrome may discard the offscreen audio document after 30 seconds of silence, which loses cached clips. Resume then uses the last approximate position and may incur new charges.
 
@@ -33,5 +35,6 @@ AI narration can misread, omit, or paraphrase text. Word positions are estimated
 ## Verification
 
 - `docker compose run --rm test` runs offline unit tests.
+- `node test/player.js` runs offline Chromium checks for player layout, menus, seeking and recovery at narrow, short and desktop sizes.
 - After building, `node test/popup.js` tests the toolbar action and floating player against a synthetic article and `node test/chrome.js` runs an isolated Chromium extension test. Set CHROMIUM to a Chrome for Testing executable if Playwright's matching browser is unavailable. Only the test copy gets access to the synthetic fixture origin.
 - With OPENAI_API_KEY set, both browser tests use paid Realtime narration. `node test/live.js` separately checks the spoken transcript against a fixed sample and incurs API charges.

@@ -1,12 +1,21 @@
 (() => {
   if (globalThis.startOverread) return;
   const rpc = (m) => chrome.runtime.sendMessage(m);
+  // Keep a quick Play / Pause / Close in order while the audio document opens.
+  let pending = Promise.resolve();
+  function send(message) {
+    const result = pending.then(() => rpc(message));
+    pending = result.catch(() => {});
+    return result;
+  }
   let client,
     selectionText,
     ready = false;
   let host,
     style,
     parts,
+    summary,
+    starts,
     update,
     last = {},
     highlighted,
@@ -80,10 +89,13 @@
   function stats(groups) {
     let words = 0,
       chars = 0;
+    const offsets = [];
     for (const group of groups) {
+      offsets.push(words);
       words += group.length;
       for (const word of group) chars += word.text.length + 1;
     }
+    starts = offsets.map((n) => n / words);
     return {
       words,
       chars,
@@ -157,40 +169,84 @@
     document.removeEventListener("wheel", hold);
     document.removeEventListener("touchmove", hold);
   }
-  async function start(progress = 0) {
-    const result = await rpc({
+  // Set a starting point locally. Moving the slider or choosing a passage
+  // before Play must never start narration or send the article to the API.
+  function cue(command, value) {
+    if (["voice", "speed", "follow"].includes(command)) {
+      show({ ...last, [command]: value });
+      return;
+    }
+    let progress = last.progress || 0;
+    if (command === "seek") progress = value;
+    if (command === "jump") progress += value / last.duration;
+    if (command === "passage") {
+      const index = (last.index || 0) + value;
+      progress = starts[Math.max(0, Math.min(starts.length - 1, index))];
+    }
+    if (command === "word")
+      progress = starts[value.index] + value.word / summary.words;
+    progress = Math.max(0, Math.min(1, progress));
+    show({
+      ...last,
+      progress,
+      elapsed: last.duration * progress,
+      index: starts.findLastIndex((start) => start <= progress),
+      word: undefined,
+      ended: progress === 1,
+    });
+  }
+  async function start() {
+    const current = client;
+    const progress = last.ended ? 0 : last.progress || 0;
+    ready = false;
+    show({
+      ...last,
+      playing: true,
+      ended: false,
+      status: "Preparing…",
+      error: "",
+    });
+    const result = await send({
       action: "start",
-      stats: stats(parts),
+      stats: summary,
       client,
       title: document.title,
       parts: parts.map((p) => p.map((w) => w.text).join(" ")),
       progress,
+      follow: last.follow,
     });
+    if (client !== current || !host) return;
     if (result?.setup) {
       close();
       return result;
     }
     if (result?.error) {
+      ready = true;
       show({ ...last, playing: false, error: result.error });
       return result;
     }
   }
   async function control(command, value) {
     if (command === "settings") return rpc({ action: "settings" });
-    if (command === "stop") close();
-    if (ready && command === "toggle") {
-      ready = false;
-      update({ ready: false, playing: true, status: "Preparing…" });
-      return start();
+    const message = { action: "control", command, value, client };
+    if (command === "stop") {
+      close();
+      return send(message);
     }
-    if (ready && command !== "voice" && command !== "speed") return;
-    const preparing = ready;
-    const response = await rpc({ action: "control", command, value, client });
-    if (!preparing && response?.expired && command !== "stop" && parts.length) {
-      const resume = await start(last.progress);
-      if (resume?.setup || resume?.error) return resume;
-      if (command !== "toggle")
-        await rpc({ action: "control", command, value });
+    if (!parts.length) return;
+    if (ready) {
+      if (command === "toggle") return start();
+      cue(command, value);
+      if (command === "voice" || command === "speed") return send(message);
+      return;
+    }
+    const response = await send(message);
+    if (response?.expired && host && client === message.client) {
+      // Chromium can reclaim a paused audio document after 30 seconds.
+      // Only an explicit Play should restart it.
+      ready = true;
+      if (command === "toggle") return start();
+      cue(command, value);
     }
   }
   globalThis.startOverread = async (prepare = false) => {
@@ -208,6 +264,7 @@
     selectionText = getSelection().toString();
     last = {};
     parts = extract();
+    summary = stats(parts);
     // An extension reload can leave the old isolated world's inert dock behind.
     document
       .querySelectorAll("html > [data-overread-player]")
@@ -227,15 +284,18 @@
     document.addEventListener("wheel", hold, { passive: true });
     document.addEventListener("touchmove", hold, { passive: true });
     const current = client;
-    const info = await rpc({ action: "playerInfo", stats: stats(parts) });
+    const info = await rpc({ action: "playerInfo", stats: summary });
     if (current !== client || !host) return;
     ready = prepare && !!parts.length;
     show({
       ...info,
-      ready,
       title: document.title,
-      playing: !ready && !!parts.length,
-      status: ready ? "" : "Preparing…",
+      index: 0,
+      passages: parts.length,
+      progress: 0,
+      elapsed: 0,
+      playing: false,
+      unavailable: !parts.length,
       error: parts.length
         ? ""
         : "No readable text. Select a passage or open Settings to paste text.",

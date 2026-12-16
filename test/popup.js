@@ -229,6 +229,12 @@ try {
               cost: root.querySelector("[data-cost]").textContent,
               status: root.querySelector("[data-status]").textContent,
               voice: root.querySelector("[data-voice]").value,
+              speed: root.querySelector("[data-speed]").value,
+              follow: root
+                .querySelector('[data-act="follow"]')
+                .getAttribute("aria-pressed"),
+              position: root.querySelector("[data-scrub]").valueAsNumber,
+              duration: root.querySelector("[data-duration]").textContent,
               play: root.querySelector(".play").title,
               collapsed: root
                 .querySelector(".dock")
@@ -244,6 +250,9 @@ try {
   const initial = await player();
   assert.equal(initial.play, "Play");
   assert.match(initial.cost, /full article/);
+  assert.equal(initial.duration, "0:08");
+  assert.ok((await player('[data-act="next"]')).position > 0);
+  assert.equal((await player('[data-act="prev"]')).position, 0);
   await player('[data-act="collapse"]');
   await icon();
   assert.equal((await player()).collapsed, false);
@@ -253,7 +262,20 @@ try {
   );
   await icon();
   assert.match((await player()).cost, /selection/);
+  // Clicking player controls can clear the page selection.
+  await article.evaluate(() => getSelection().removeAllRanges());
   await player("[data-voice]", "cedar");
+  if (!process.env.OPENAI_API_KEY) {
+    await player('[data-act="follow"]');
+    await player("[data-speed]", "1.5");
+    await player("[data-scrub]", "500");
+    const cued = await player();
+    assert.equal(cued.follow, "false");
+    assert.equal(cued.position, 500);
+    assert.equal(cued.voice, "cedar");
+    assert.equal(cued.speed, "1.5");
+    assert.equal(cued.play, "Play");
+  }
   await launcher.waitForFunction(
     async () =>
       (await chrome.runtime.sendMessage({ action: "options" })).voice ===
@@ -272,17 +294,44 @@ try {
             .sendMessage({ target: "audio", action: "inspect", id: tab.id })
             .catch(() => null)) ?? {};
         if (state?.error) throw Error(state.error);
-        return state?.elapsed > 0 && state.playing === playing;
+        return (
+          state?.elapsed > 0 &&
+          state.playing === playing &&
+          (!playing || state.status === "Reading")
+        );
       },
       playing,
       { timeout: 25000 },
     );
   await waitForPlayback(true);
   await icon();
-  assert.equal((await player()).play, "Pause");
+  const playing = await player();
+  assert.equal(playing.play, "Pause");
+  assert.match(playing.cost, /selection/);
+  assert.equal(playing.status, "");
+  if (!process.env.OPENAI_API_KEY) {
+    assert.ok(playing.position >= 500);
+    assert.equal(playing.follow, "false");
+    assert.equal(playing.speed, "1.5");
+  }
   await player('[data-act="toggle"]');
   await waitForPlayback(false);
   assert.equal((await player()).status, "");
+  if (!process.env.OPENAI_API_KEY) {
+    await sw.evaluate(() => chrome.offscreen.closeDocument());
+    await player("[data-speed]", "1.25");
+    await launcher.waitForFunction(
+      async () =>
+        (await chrome.runtime.sendMessage({ action: "options" })).speed ===
+        1.25,
+    );
+    await player("[data-scrub]", "250");
+    assert.equal((await player()).play, "Play");
+    assert(!(await sw.evaluate(() => chrome.offscreen.hasDocument())));
+    await player('[data-act="toggle"]');
+    await waitForPlayback(true);
+    assert.ok((await player()).position >= 250);
+  }
   await player('[data-act="stop"]');
   assert.equal(await article.locator("[data-overread-player]").count(), 0);
   console.log(
