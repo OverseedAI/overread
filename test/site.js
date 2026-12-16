@@ -1,0 +1,128 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { chromium } from "playwright";
+import manifest from "../manifest.json" with { type: "json" };
+
+const siteUrl = new URL("../site/index.html", import.meta.url).href;
+const projectUrl = "https://github.com/OverseedAI/overread";
+const zip = `${projectUrl}/releases/download/v${manifest.version}/overread-${manifest.version}.zip`;
+
+test("landing page", async (t) => {
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM,
+  });
+  t.after(() => browser.close());
+
+  for (const [width, height] of [
+    [320, 720],
+    [360, 800],
+    [846, 768],
+    [1366, 900],
+  ]) {
+    await t.test(`${width}×${height} viewport`, async (t) => {
+      const page = await browser.newPage({
+        viewport: { width, height },
+        reducedMotion: "reduce",
+        offline: true,
+      });
+      t.after(() => page.close());
+      page.setDefaultTimeout(4000);
+      const errors = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      page.on("request", (request) => {
+        if (request.url().startsWith("http")) errors.push(request.url());
+      });
+      await page.goto(siteUrl);
+      await page.evaluate(() => document.fonts.ready);
+
+      const heading = page.getByRole("heading", { level: 1, name: /\S/ });
+      assert.ok(await heading.isVisible(), "a named heading is visible");
+      assert.match(await heading.innerText(), /\S/);
+
+      for (const href of [
+        "#install",
+        `${projectUrl}/releases/latest`,
+        projectUrl,
+        zip,
+      ]) {
+        const link = page
+          .getByRole("link")
+          .and(page.locator(`a[href="${href}"]:visible`))
+          .first();
+        assert.ok(await link.isVisible(), `a link to ${href} is visible`);
+      }
+      assert.equal(await page.locator("#install").count(), 1);
+      assert.equal(
+        await page.locator('link[rel="canonical"]').getAttribute("href"),
+        "https://overread.overseed.ai/",
+      );
+
+      const images = await page.locator("img").evaluateAll(async (elements) => {
+        return Promise.all(
+          elements.map(async (image) => {
+            image.loading = "eager";
+            const decoded = await image.decode().then(
+              () => image.naturalWidth > 0 && image.naturalHeight > 0,
+              () => false,
+            );
+            return { src: image.currentSrc || image.src, decoded };
+          }),
+        );
+      });
+      const localImages = images.filter(({ src }) => src.startsWith("file:"));
+      assert.ok(localImages.length > 0, "the page has local images");
+      for (const { src, decoded } of localImages) {
+        assert.ok(decoded, `image loads: ${src}`);
+      }
+
+      const button = page.getByRole("button", { name: /sample/i });
+      const slider = page.getByRole("slider", { name: "Sample position" });
+      const audio = page.locator("audio");
+      await page.waitForFunction(
+        () => document.querySelector("audio").readyState >= 1,
+      );
+      await button.scrollIntoViewIfNeeded();
+      const initial = await button.boundingBox();
+      await button.click();
+      await page.waitForFunction(
+        () => document.querySelector("audio").currentTime > 0.25,
+      );
+      await button.click();
+      assert.equal(await audio.evaluate((el) => el.paused), true);
+      assert.deepEqual(await button.boundingBox(), initial);
+      await page
+        .getByRole("combobox", { name: "Playback speed" })
+        .selectOption("1.5");
+      assert.equal(await audio.evaluate((el) => el.playbackRate), 1.5);
+      await page.getByText("raven", { exact: true }).click();
+      await page.waitForFunction(() => {
+        const audio = document.querySelector("audio");
+        return audio.currentTime > 4 && !audio.paused;
+      });
+      await button.click();
+      await slider.press("Home");
+      await slider.press("ArrowRight");
+      assert.equal(
+        await page.locator("#passage .current").textContent(),
+        "the",
+      );
+      await page.getByRole("link", { name: /usage fees/i }).click();
+      assert.equal(await page.locator("#cost").evaluate((el) => el.open), true);
+      await page.locator("#cost summary").click();
+      assert.equal(
+        await page.locator("#cost").evaluate((el) => el.open),
+        false,
+      );
+
+      const { clientWidth, scrollWidth } = await page.evaluate(() => ({
+        clientWidth: document.documentElement.clientWidth,
+        scrollWidth: document.documentElement.scrollWidth,
+      }));
+      assert.ok(
+        scrollWidth <= clientWidth,
+        `page scroll width ${scrollWidth} exceeds viewport width ${clientWidth}`,
+      );
+      assert.deepEqual(errors, []);
+    });
+  }
+});
