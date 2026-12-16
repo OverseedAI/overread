@@ -80,16 +80,33 @@
             Details
           </button>
         </div>
-        <div class="period" id="usage-7">
-          <h3>Last 7 days</h3>
-          <strong>—</strong>
-          <p class="hint"></p>
-        </div>
-        <div class="period" id="usage-30">
-          <h3>Last 30 days</h3>
-          <strong>—</strong>
-          <p class="hint"></p>
-        </div>
+        <table aria-labelledby="usage-h">
+          <thead>
+            <tr>
+              <th scope="col">Period</th>
+              <th scope="col">Cost</th>
+              <th scope="col">Words</th>
+              <th scope="col">Audio</th>
+              <th scope="col">Previews</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr id="usage-7">
+              <th scope="row">Last 7 days</th>
+              <td><strong>—</strong></td>
+              <td data-words>—</td>
+              <td data-audio>—</td>
+              <td data-previews>—</td>
+            </tr>
+            <tr id="usage-30">
+              <th scope="row">Last 30 days</th>
+              <td><strong>—</strong></td>
+              <td data-words>—</td>
+              <td data-audio>—</td>
+              <td data-previews>—</td>
+            </tr>
+          </tbody>
+        </table>
         <div id="usage-info" hidden>
           <p class="hint">
             Each period includes previews and audio generated ahead. Cached

@@ -146,11 +146,54 @@ try {
       { timeout: 3500 },
     );
   await waitForCost("US$0.26");
-  assert.equal(await p.innerText("#usage-30 strong"), "US$0.51");
-  assert.match(
-    await p.innerText("#usage-7 p"),
-    /1,024 words.*6m 28s audio.*2 previews/s,
-  );
+  const history = p.getByRole("table", { name: "Usage and spending" });
+  assert.deepEqual(await history.getByRole("columnheader").allTextContents(), [
+    "Period",
+    "Cost",
+    "Words",
+    "Audio",
+    "Previews",
+  ]);
+  assert.deepEqual(await history.getByRole("rowheader").allTextContents(), [
+    "Last 7 days",
+    "Last 30 days",
+  ]);
+  assert.deepEqual(await history.getByRole("cell").allTextContents(), [
+    "US$0.26",
+    "1,024",
+    "6m 28s",
+    "2",
+    "US$0.51",
+    "2,024",
+    "12m 48s",
+    "2",
+  ]);
+  for (const width of [320, 560, 561, 801, 1280]) {
+    await p.setViewportSize({ width, height: 880 });
+    assert(
+      await history.evaluate((table) => {
+        const [head, week, month] = Array.from(table.rows, (row) =>
+          Array.from(row.cells, (cell) => cell.getBoundingClientRect()),
+        );
+        const narrow = innerWidth <= 560;
+        return (
+          table.scrollWidth <= table.clientWidth &&
+          head.every((label, i) => {
+            const a = week[i],
+              b = month[i];
+            return narrow
+              ? label.right <= a.left &&
+                  a.right <= b.left &&
+                  Math.abs(a.y - b.y) < 1
+              : label.bottom <= a.top &&
+                  a.bottom <= b.top &&
+                  a.right === b.right;
+          })
+        );
+      }),
+      "Usage labels align with both periods at " + width,
+    );
+  }
   await p.reload();
   await waitForCost("US$0.26");
   assert.deepEqual(
@@ -218,6 +261,10 @@ try {
     console.log(await r.innerText("#status"));
     throw e;
   });
+  assert.equal(
+    await r.innerText("#status"),
+    "Select text or use the pen to annotate this single-page PDF.",
+  );
   const documentEstimate = () =>
     r.evaluate(async () => {
       await globalThis.startOverread(true);
@@ -227,7 +274,10 @@ try {
       root.querySelector('[data-act="stop"]').click();
       return line;
     });
-  assert.match(await documentEstimate(), /7 words · document/);
+  assert.match(
+    await documentEstimate(),
+    /7 words in this document\s+Under US\$0\.01/,
+  );
   await r.click("#pen");
   const box = await r.locator("canvas").first().boundingBox();
   await r.mouse.move(box.x + 100, box.y + 100);
@@ -247,7 +297,10 @@ try {
     "A short first paragraph.\n\nAnother paragraph below.",
   );
   await r.click("#show-text");
-  assert.match(await documentEstimate(), /7 words · document/);
+  assert.match(
+    await documentEstimate(),
+    /7 words in this document\s+Under US\$0\.01/,
+  );
   console.log("PDF and pasted text counts, pen, undo, redo and export OK");
   if (process.env.OPENAI_API_KEY) {
     const tab = ctx.waitForEvent("page", { timeout: 5000 });
