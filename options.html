@@ -69,7 +69,7 @@
         <div class="usage-intro">
           <div>
             <h2 id="usage-h">Usage and spending</h2>
-            <p class="hint">Estimates for this browser</p>
+            <p class="hint">Estimates for this profile</p>
           </div>
           <button
             type="button"
@@ -114,11 +114,16 @@
             can differ from your bill. This browser keeps only usage numbers and
             timestamps. Earlier activity can’t be imported.
           </p>
-          <button type="button" class="btn sm" id="clear-usage">
+          <button type="button" class="btn sm" id="clear-usage" disabled>
             Clear usage history
           </button>
         </div>
-        <p id="usage-error" class="msg err" role="status" hidden></p>
+        <div id="usage-error" class="msg err" role="status" hidden>
+          <span id="usage-message"></span>
+          <button type="button" class="btn sm" id="usage-retry" hidden>
+            Retry
+          </button>
+        </div>
       </section>
 
       <form class="card" id="form" aria-labelledby="set-h" novalidate>

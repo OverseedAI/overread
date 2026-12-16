@@ -176,6 +176,12 @@ h2 {
 #usage-error {
   grid-column: 1 / -1;
 }
+#usage-error {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
 #usage-info {
   display: flex;
   align-items: center;
