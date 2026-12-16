@@ -164,6 +164,8 @@ async function route(m, s) {
   const options = s.url === url("options.html");
   const reader = s.url?.startsWith(url("reader.html"));
   const engine = s.url === url("offscreen.html");
+  // Keep 0.4.0/0.4.1 pages working during an in-place upgrade. New pages
+  // read and write the same local history directly, even with an older worker.
   if ((engine || options) && m.action === "recordUsage") {
     await recordUsage(m.clip, options);
     chrome.runtime.sendMessage({ action: "usageChanged" }).catch(() => {});

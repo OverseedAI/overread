@@ -1,6 +1,6 @@
 import { estimate } from "./pricing.js";
 import { createVoicePicker } from "./voice-picker.js";
-import { reportUsage } from "./usage.js";
+import { clearUsage, readUsage, reportUsage, watchUsage } from "./usage.js";
 
 createVoicePicker(document.getElementById("voice"));
 
@@ -28,6 +28,9 @@ function setupUsage() {
   const info = document.getElementById("usage-info");
   const clear = document.getElementById("clear-usage");
   const error = document.getElementById("usage-error");
+  const message = document.getElementById("usage-message");
+  const retry = document.getElementById("usage-retry");
+  let incomplete = false;
   const number = new Intl.NumberFormat("en-US");
   const money = new Intl.NumberFormat("en-US", {
     minimumFractionDigits: 2,
@@ -50,18 +53,32 @@ function setupUsage() {
     period.querySelector("[data-previews]").textContent =
       number.format(previews);
   }
+  function showError(text, canRetry = false) {
+    message.textContent = text;
+    retry.hidden = !canRetry;
+    error.hidden = !text;
+  }
   async function refresh() {
+    retry.disabled = true;
     try {
-      const { periods } = await chrome.runtime.sendMessage({ action: "usage" });
+      const periods = await readUsage();
       periods.forEach(render);
-      clear.disabled = !periods.some((p) => p.usd || p.words || p.seconds);
-      error.hidden = true;
+      clear.disabled = !periods.some(
+        (p) => p.usd || p.words || p.seconds || p.previews,
+      );
+      showError(
+        incomplete
+          ? "Some usage couldn’t be saved. Totals may be incomplete."
+          : "",
+      );
     } catch {
-      error.textContent =
-        "Usage history is unavailable. Reopen Settings to retry.";
-      error.hidden = false;
+      clear.disabled = true;
+      showError("Couldn’t read usage history from this browser profile.", true);
+    } finally {
+      retry.disabled = false;
     }
   }
+  retry.onclick = refresh;
   toggle.onclick = () => {
     info.hidden = !info.hidden;
     toggle.setAttribute("aria-expanded", String(!info.hidden));
@@ -71,17 +88,20 @@ function setupUsage() {
       !confirm("Clear local usage history? This won’t change your OpenAI bill.")
     )
       return;
+    clear.disabled = true;
     try {
-      const result = await chrome.runtime.sendMessage({ action: "clearUsage" });
-      if (!result?.ok) throw Error();
+      await clearUsage();
+      incomplete = false;
       await refresh();
     } catch {
-      error.textContent = "Couldn’t clear usage history.";
-      error.hidden = false;
+      clear.disabled = false;
+      showError("Couldn’t clear usage history.");
     }
   };
-  chrome.runtime.onMessage.addListener((message) => {
-    if (message.action === "usageChanged" && !document.hidden) refresh();
+  watchUsage((event) => {
+    if (event === "failed") incomplete = true;
+    if (event === "cleared") incomplete = false;
+    if (!document.hidden) refresh();
   });
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) refresh();
@@ -369,7 +389,7 @@ setupUsage();
           { model, instructions },
           "As the sun rose over the lake, the first ferry slipped quietly away from the dock.",
           job.controller.signal,
-          { onUsage: reportUsage },
+          { onUsage: (clip) => reportUsage(clip, true) },
         ));
         if (job !== active) return;
         if (samples.size >= 20) samples.delete(samples.keys().next().value);

@@ -19,7 +19,7 @@ The floating player shows a word count and estimated price for one complete read
 
 ### Usage and spending
 
-Settings shows estimated spend in USD, words, generated audio time and voice previews for the last 7 and 30 days. Each window rolls forward from the current time. Tracking starts with the first new clip in this version and covers this browser profile across API keys. It cannot import earlier usage or activity in other apps.
+Settings shows estimated spend in USD, words, generated audio time and voice previews for the last 7 and 30 days. Each window rolls forward from the current time. Each browser profile has its own history across API keys. Upgrading in place keeps existing records. Overread cannot reconstruct past activity that was never recorded or import charges from other apps.
 
 Each new generation counts once, including voice samples and audio buffered ahead. Replaying a cached clip is free. Changing voices or losing the cache can trigger new charges. Audio time measures generation at the original speed, even if you listen faster or stop early.
 
@@ -59,5 +59,6 @@ Overread estimates word positions on your device using pauses in the audio and t
 - `docker compose run --rm test` runs offline unit tests.
 - `node test/article.js` checks extraction, selections, word counts and highlighting on offline article fixtures.
 - `node test/player.js` runs offline Chromium checks for player layout, menus, seeking and recovery at narrow, short and desktop sizes.
+- After building, `node test/usage-settings.js` checks usage across extension pages, including an older background worker and recovery from unavailable storage.
 - After building, `node test/popup.js` tests the toolbar action and floating player against a synthetic article and `node test/chrome.js` runs an isolated Chromium extension test. Set CHROMIUM to a Chrome for Testing executable if Playwright's matching browser is unavailable. Only the test copy gets access to the synthetic fixture origin.
 - With OPENAI_API_KEY set, both browser tests use paid Realtime narration. `node test/live.js` separately checks the spoken transcript against a fixed sample and incurs API charges.

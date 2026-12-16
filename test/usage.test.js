@@ -104,24 +104,21 @@ test("a Realtime response already includes reasoning in text output", () => {
   assertCost(generationCost(mini, usage, fallback), 0.002441);
 });
 
-test("a disconnected usage reporter cannot interrupt playback", async (t) => {
-  const previous = globalThis.chrome;
+test("a failed local usage write cannot interrupt playback", async (t) => {
+  const previous = globalThis.indexedDB;
   t.after(() => {
-    if (previous === undefined) delete globalThis.chrome;
-    else globalThis.chrome = previous;
+    if (previous === undefined) delete globalThis.indexedDB;
+    else globalThis.indexedDB = previous;
   });
-  globalThis.chrome = {
-    runtime: {
-      sendMessage() {
-        throw Error("Extension context invalidated");
-      },
+  let attempts = 0;
+  globalThis.indexedDB = {
+    open() {
+      attempts++;
+      throw new DOMException("Storage unavailable", "SecurityError");
     },
   };
   await reportUsage(entry(0, 0.002, 12, 5));
-  globalThis.chrome.runtime.sendMessage = async () => {
-    throw Error("Port closed");
-  };
-  await reportUsage(entry(0, 0.002, 12, 5));
+  assert.equal(attempts, 1);
 });
 
 test("only generated audio or reported usage counts, even on disconnect", async (t) => {

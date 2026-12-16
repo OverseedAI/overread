@@ -1,14 +1,38 @@
 const day = 86400000;
 const retention = 30 * day;
+const database = "overread-usage";
 
-// Only fresh API responses use this path. Playback and preview cache hits
-// don't reach the websocket. Accounting failures mustn't interrupt audio.
-export async function reportUsage(clip) {
+// Settings and the offscreen player share this extension's IndexedDB. A
+// cached pre-0.4 worker can acknowledge an unknown message without saving it.
+export async function reportUsage(clip, preview = false) {
   try {
-    await chrome.runtime.sendMessage({ action: "recordUsage", clip });
+    await recordUsage(clip, preview);
   } catch {
-    // Closing a preview or reloading the extension can invalidate its context.
+    // A storage failure mustn't interrupt playback.
+    notify("failed");
   }
+}
+
+function usageChannel() {
+  try {
+    return new BroadcastChannel(database);
+  } catch {
+    // Live updates are optional. Settings refreshes on show and once a minute.
+    return null;
+  }
+}
+
+// A separate sender also reaches the Settings tab that generated a preview.
+function notify(event) {
+  const channel = usageChannel();
+  if (!channel) return;
+  channel.postMessage(event);
+  channel.close();
+}
+
+export function watchUsage(listener) {
+  const channel = usageChannel();
+  if (channel) channel.onmessage = ({ data }) => listener(data);
 }
 
 export function summarize(entries, now = Date.now()) {
@@ -32,7 +56,7 @@ export function summarize(entries, now = Date.now()) {
 // buffered passages and previews without rewriting a month's history.
 function transact(run) {
   return new Promise((resolve, reject) => {
-    const open = indexedDB.open("overread-usage", 1);
+    const open = indexedDB.open(database, 1);
     open.onupgradeneeded = () => open.result.createObjectStore("clips");
     open.onerror = () => reject(open.error);
     open.onsuccess = () => {
@@ -56,18 +80,20 @@ function transact(run) {
   });
 }
 
-export function recordUsage({ usd, words, seconds }, preview) {
+export async function recordUsage({ usd, words, seconds }, preview) {
   if (![usd, words, seconds].every((n) => Number.isFinite(n) && n >= 0))
     throw Error("Invalid usage");
-  return transact((store, at) =>
+  await transact((store, at) =>
     store.add({ at, usd, words, seconds, preview }, [at, crypto.randomUUID()]),
   );
+  notify("recorded");
 }
 
 export async function readUsage() {
   return summarize(await transact((store) => store.getAll()));
 }
 
-export function clearUsage() {
-  return transact((store) => store.clear());
+export async function clearUsage() {
+  await transact((store) => store.clear());
+  notify("cleared");
 }
