@@ -19,6 +19,7 @@
     update,
     last = {},
     highlighted,
+    scroller,
     heldUntil = 0;
   const reader = location.protocol === "chrome-extension:";
   function extract() {
@@ -113,31 +114,83 @@
     range.setEnd(w.node, w.start + w.text.length);
     return range;
   }
+  function scrollParent(node) {
+    for (
+      let el = node.parentElement;
+      el && el !== document.body;
+      el = el.parentElement
+    ) {
+      if (
+        el.scrollHeight > el.clientHeight &&
+        /^(auto|scroll)$/.test(getComputedStyle(el).overflowY)
+      )
+        return el;
+    }
+    return window;
+  }
+  function followWord(range) {
+    const word = range.getBoundingClientRect();
+    const player = update.bounds();
+    let top = reader
+      ? document.querySelector("header").getBoundingClientRect().bottom + 12
+      : Math.min(64, innerHeight * 0.12);
+    let bottom = innerHeight - 32;
+    if (scroller !== window) {
+      const frame = scroller.getBoundingClientRect();
+      top = Math.max(top, frame.top + 12);
+      bottom = Math.min(bottom, frame.bottom - 12);
+      if (bottom <= top) {
+        scroller.scrollIntoView({ block: "center" });
+        return;
+      }
+    }
+    // A word beside the player is still readable. If the player is in the
+    // way, aim for the larger clear space above or below its current position.
+    const overlaps =
+      word.right > player.left - 8 && word.left < player.right + 8;
+    if (
+      word.top >= top &&
+      word.bottom <= bottom &&
+      (!overlaps ||
+        word.bottom < player.top - 8 ||
+        word.top > player.bottom + 8)
+    )
+      return;
+    if (overlaps) {
+      if (player.top - top > bottom - player.bottom)
+        bottom = Math.min(bottom, player.top - 8);
+      else top = Math.max(top, player.bottom + 8);
+    }
+    if (bottom - top < word.height) return;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    scroller.scrollBy({
+      top: (word.top + word.bottom - top - bottom) / 2,
+      behavior: reduced ? "instant" : "smooth",
+    });
+    if (!reduced) heldUntil = Date.now() + 350;
+  }
   function show(state) {
     last = state;
     update(state);
     const w = parts[state.index]?.[state.word];
     if (
+      !state.follow ||
+      state.ended ||
+      state.error ||
       !w ||
-      highlighted === w ||
       !w.node.isConnected ||
       w.start + w.text.length > w.node.length
-    )
+    ) {
+      if (highlighted) CSS.highlights.delete("overread-word");
+      highlighted = null;
       return;
+    }
+    if (highlighted === w) return;
+    if (highlighted?.node !== w.node) scroller = scrollParent(w.node);
     highlighted = w;
     const range = wordRange(w);
     CSS.highlights.set("overread-word", new Highlight(range));
-    const rect = range.getBoundingClientRect();
-    if (
-      state.follow &&
-      state.playing &&
-      Date.now() > heldUntil &&
-      (rect.top < 65 || rect.bottom > innerHeight - 145)
-    )
-      w.node.parentElement.scrollIntoView({
-        block: "center",
-        behavior: "smooth",
-      });
+    if (state.playing && Date.now() > heldUntil) followWord(range);
   }
   function seekWord(e) {
     const point = document.caretRangeFromPoint(e.clientX, e.clientY);
@@ -163,7 +216,8 @@
     update?.destroy?.();
     host?.remove();
     style?.remove();
-    host = highlighted = null;
+    host = highlighted = scroller = null;
+    heldUntil = 0;
     CSS.highlights.delete("overread-word");
     document.removeEventListener("dblclick", seekWord);
     document.removeEventListener("wheel", hold);
@@ -234,6 +288,7 @@
       return send(message);
     }
     if (!parts.length) return;
+    if (command === "follow" && value) heldUntil = 0;
     if (ready) {
       if (command === "toggle") return start();
       cue(command, value);

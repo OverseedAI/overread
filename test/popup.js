@@ -224,6 +224,10 @@ try {
               el.value = value;
               el.dispatchEvent(new Event("change"));
             } else if (action) el.click();
+            const range = CSS.highlights
+              .get("overread-word")
+              ?.values()
+              .next().value;
             return {
               count: hosts.length,
               cost: root.querySelector("[data-cost]").textContent,
@@ -235,6 +239,9 @@ try {
                 .getAttribute("aria-pressed"),
               position: root.querySelector("[data-scrub]").valueAsNumber,
               duration: root.querySelector("[data-duration]").textContent,
+              wordBottom: range?.getBoundingClientRect().bottom ?? null,
+              playerTop: root.querySelector(".dock").getBoundingClientRect()
+                .top,
               play: root.querySelector(".play").title,
               collapsed: root
                 .querySelector(".dock")
@@ -266,6 +273,12 @@ try {
   await article.evaluate(() => getSelection().removeAllRanges());
   await player("[data-voice]", "cedar");
   if (!process.env.OPENAI_API_KEY) {
+    await article.emulateMedia({ reducedMotion: "reduce" });
+    await article.evaluate(() => {
+      // The selected paragraph sits directly underneath the floating player.
+      document.querySelector("article").style.cssText =
+        "margin:calc(100vh - 180px) 0 0 auto;width:280px;height:150vh";
+    });
     await player('[data-act="follow"]');
     await player("[data-speed]", "1.5");
     await player("[data-scrub]", "500");
@@ -313,6 +326,26 @@ try {
     assert.ok(playing.position >= 500);
     assert.equal(playing.follow, "false");
     assert.equal(playing.speed, "1.5");
+    assert.equal(playing.wordBottom, null);
+    assert.equal(await article.evaluate(() => window.scrollY), 0);
+    await player('[data-act="follow"]');
+    await article.waitForFunction(() => window.scrollY > 0);
+    const following = await player();
+    assert.ok(
+      following.wordBottom > 0 && following.wordBottom < following.playerTop,
+    );
+    await player('[data-act="follow"]');
+    await launcher.waitForFunction(async () => {
+      const [tab] = await chrome.tabs.query({
+        url: "https://fixture.invalid/*",
+      });
+      const { state } = await chrome.runtime.sendMessage({
+        target: "audio",
+        action: "inspect",
+        id: tab.id,
+      });
+      return !state.follow;
+    });
   }
   await player('[data-act="toggle"]');
   await waitForPlayback(false);

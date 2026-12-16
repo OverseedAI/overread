@@ -19,7 +19,9 @@ The floating player estimates one complete reading of the article, selection or 
 
 Choose a starting point before pressing **Play**. Scrub the timeline, jump 15 seconds, change passages or double-click a word on the page. These actions work locally until playback starts. Hover over the timeline to preview a time. A ring around Pause means audio is loading.
 
-Drag the player by its header or minimize it to keep just playback and progress visible. Speed changes from 0.75× to 7× use local playback. Option/Alt+Shift+Up or Down adjusts speed by 0.05× if the shortcut is available. Manual scrolling temporarily suspends automatic following.
+Drag the player by its header or minimize it to keep just playback and progress visible. **Follow** highlights the current word and scrolls it clear of the player when there's room. Manual scrolling suspends automatic scrolling for five seconds. Toggle Follow for the current reading, or change its default in Settings.
+
+Speed changes from 0.75× to 7× use local playback. Option/Alt+Shift+Up or Down adjusts speed by 0.05× if the shortcut is available.
 
 The player estimates duration until each passage arrives. Overread starts with a short opening passage and prepares the next one as the first audio arrives. It buffers up to two passages ahead. Click the toolbar icon again to expand the existing player without interrupting playback. Change voice and speed directly in the player. Changing voice regenerates the current passage and may incur additional charges. Slow connections or high playback speeds may cause buffering. Audio is cached in memory up to 96 MiB. Stop playback before clearing the cache to discard active buffers. Chrome may discard the offscreen audio document after 30 seconds of silence, which loses cached clips. Resume then uses the last approximate position and may incur new charges.
 
