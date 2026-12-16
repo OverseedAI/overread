@@ -241,7 +241,8 @@ async function openPDF(bytes) {
   }
   $("read").disabled = $("download").disabled = false;
   historyButtons();
-  status(`${pdf.numPages} pages · Select text or use the pen to annotate.`);
+  const count = pdf.numPages === 1 ? "single" : pdf.numPages.toLocaleString();
+  status(`Select text or use the pen to annotate this ${count}-page PDF.`);
 }
 function showText(value, auto = false) {
   generation++;

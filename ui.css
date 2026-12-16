@@ -107,19 +107,17 @@ h2 {
 }
 .usage {
   display: grid;
-  grid-template-columns: 0.85fr 1fr 1fr;
+  grid-template-columns: minmax(200px, 0.85fr) minmax(0, 2fr);
   align-items: center;
   gap: 14px 24px;
   padding-block: 16px;
   font-variant-numeric: tabular-nums;
 }
-.usage :is(h2, h3, p) {
+.usage :is(h2, p) {
   margin: 0;
 }
-.usage h3 {
-  color: var(--mute);
-  font-size: 13px;
-  font-weight: 550;
+.usage-intro {
+  border-right: 1px solid var(--line);
 }
 #usage-toggle {
   display: inline-flex;
@@ -148,32 +146,31 @@ h2 {
 #usage-toggle[aria-expanded="true"]::after {
   transform: translateY(2px) rotate(225deg);
 }
-.period {
-  border-left: 1px solid var(--line);
-  padding-left: 24px;
+.usage table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  text-align: right;
 }
-.period strong {
-  display: block;
-  font-size: 21px;
+.usage :is(th, td) {
+  padding: 2px 0 2px 12px;
+}
+.usage th {
+  text-align: inherit;
+  font-weight: 550;
+}
+.usage thead {
+  font-size: 13px;
+  color: var(--mute);
+}
+.usage tr > :first-child {
+  padding-left: 0;
+  text-align: left;
+}
+.usage td strong {
+  font-size: 16px;
   font-weight: 650;
-  letter-spacing: -0.02em;
-}
-.period p {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: 0.35em;
-}
-.period span + span::before {
-  content: "·";
-  margin-right: 0.35em;
-}
-@media (max-width: 560px), (801px <= width <= 930px) {
-  .period p {
-    flex-direction: column;
-  }
-  .period span + span::before {
-    content: none;
-  }
+  letter-spacing: -0.015em;
 }
 #usage-info,
 #usage-error {
@@ -188,27 +185,50 @@ h2 {
 }
 @media (max-width: 800px) {
   .usage {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px 14px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
     align-items: start;
   }
   .usage-intro {
-    grid-column: 1 / -1;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
     padding-bottom: 10px;
+    border-right: 0;
     border-bottom: 1px solid var(--line);
-  }
-  .period {
-    border: none;
-    padding: 0;
-    overflow-wrap: anywhere;
   }
   #usage-info {
     align-items: start;
     flex-direction: column;
+  }
+}
+@media (max-width: 560px) {
+  /* Place the periods side by side so all four metrics stay visible. */
+  .usage table {
+    display: grid;
+    grid-template-columns: auto repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(5, auto);
+    grid-auto-flow: column;
+    align-items: baseline;
+    gap: 5px 8px;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+  .usage :is(thead, tbody, tr) {
+    display: contents;
+  }
+  .usage tr > :is(th, td) {
+    padding: 0;
+  }
+  .usage thead th {
+    text-align: left;
+  }
+  .usage tbody th:first-child {
+    text-align: right;
+  }
+  .usage td strong {
+    font-size: 14px;
   }
 }
 fieldset {
@@ -540,30 +560,15 @@ input[type="range"] {
   border-color: var(--danger);
 }
 .privacy ul {
-  margin: 0 0 10px;
+  margin: 0 0 12px;
   padding: 0;
   list-style: none;
   display: grid;
-  gap: 6px;
+  gap: 8px;
 }
 .privacy li {
   font-size: 13px;
   color: var(--mute);
-  padding-left: 14px;
-  position: relative;
-}
-.privacy li::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0.62em;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--accent);
-}
-.privacy li strong {
-  color: var(--text);
 }
 .consent {
   background: var(--accent-soft);

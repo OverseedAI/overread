@@ -282,7 +282,8 @@ try {
               .next().value;
             return {
               count: hosts.length,
-              cost: root.querySelector("[data-cost]").textContent,
+              costCount: root.querySelector("[data-cost] [data-count]")
+                .textContent,
               status: root.querySelector("[data-status]").textContent,
               voice: root.querySelector("[data-voice]").value,
               speed: root.querySelector("[data-speed]").value,
@@ -308,7 +309,7 @@ try {
   await icon();
   const initial = await player();
   assert.equal(initial.play, "Play");
-  assert.match(initial.cost, /23 words · full article/);
+  assert.equal(initial.costCount, "23 words in this article");
   assert.equal(initial.duration, "0:08");
   assert.ok((await player('[data-act="next"]')).position > 0);
   assert.equal((await player('[data-act="prev"]')).position, 0);
@@ -320,7 +321,7 @@ try {
     getSelection().selectAllChildren(document.querySelector("p")),
   );
   await icon();
-  assert.match((await player()).cost, /12 words · selection/);
+  assert.equal((await player()).costCount, "12 words selected");
   // Clicking player controls can clear the page selection.
   await article.evaluate(() => getSelection().removeAllRanges());
   await player("[data-voice]", "cedar");
@@ -390,7 +391,7 @@ try {
   await icon();
   const playing = await player();
   assert.equal(playing.play, "Pause");
-  assert.match(playing.cost, /12 words · selection/);
+  assert.equal(playing.costCount, "12 words selected");
   assert.equal(playing.status, "");
   if (!process.env.OPENAI_API_KEY) {
     assert.ok(playing.position >= 500);

@@ -45,21 +45,10 @@ function setupUsage() {
     const cost =
       usd > 0 && usd < 0.01 ? "< US$0.01" : "US$" + money.format(usd);
     period.querySelector("strong").textContent = cost;
-    const stats = [
-      number.format(words) + (words === 1 ? " word" : " words"),
-      duration(seconds) + " audio",
-    ];
-    if (previews)
-      stats.push(
-        number.format(previews) + (previews === 1 ? " preview" : " previews"),
-      );
-    period.querySelector("p").replaceChildren(
-      ...stats.map((text) => {
-        const stat = document.createElement("span");
-        stat.textContent = text;
-        return stat;
-      }),
-    );
+    period.querySelector("[data-words]").textContent = number.format(words);
+    period.querySelector("[data-audio]").textContent = duration(seconds);
+    period.querySelector("[data-previews]").textContent =
+      number.format(previews);
   }
   async function refresh() {
     try {

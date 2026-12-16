@@ -74,6 +74,43 @@ test("floating player", async (t) => {
       const voice = control("[data-voice]");
       const follow = control('[data-act="follow"]');
       const scrub = control("[data-scrub]");
+      const cost = player.locator("[data-cost]");
+      const assertCost = async (count, estimate) => {
+        assert.equal(await cost.locator("[data-count]").textContent(), count);
+        assert.equal(
+          await cost.locator("[data-estimate]").textContent(),
+          estimate,
+        );
+        assert.doesNotMatch(await cost.textContent(), /·/);
+        await fits(cost, "cost row");
+        assert.ok(
+          await cost.evaluate((row) => {
+            const bounds = row.getBoundingClientRect();
+            const [count, estimate] = ["[data-count]", "[data-estimate]"].map(
+              (selector) => {
+                const range = document.createRange();
+                range.selectNodeContents(row.querySelector(selector));
+                return [...range.getClientRects()];
+              },
+            );
+            return (
+              count.length === 1 &&
+              estimate.length === 1 &&
+              count[0].right <= estimate[0].left &&
+              Math.abs(count[0].top - estimate[0].top) <= 1 &&
+              [...count, ...estimate].every(
+                (rect) =>
+                  rect.left >= bounds.left &&
+                  rect.right <= bounds.right &&
+                  rect.top >= bounds.top &&
+                  rect.bottom <= bounds.bottom,
+              ) &&
+              row.scrollWidth <= row.clientWidth
+            );
+          }),
+          "count precedes the estimate on one line without clipping",
+        );
+      };
       const fits = async (element, label) => {
         const box = await element.boundingBox();
         const viewport = page.viewportSize();
@@ -98,15 +135,7 @@ test("floating player", async (t) => {
           const box = await fits(player, name);
           assert.ok(box.height <= 185, "keep the dock compact");
           assert.ok(await status.isHidden(), name);
-          const cost = player.locator("[data-cost]");
-          assert.equal(
-            await cost.textContent(),
-            "Est. US$0.20 · 1,234 words · full article",
-          );
-          assert.ok(
-            await cost.evaluate((el) => el.scrollWidth <= el.clientWidth),
-            "cost and count fit on one line",
-          );
+          await assertCost("1,234 words in this article", "About US$0.20");
           assert.equal(
             await player.getByText(/^(Reading|Paused)$/i).count(),
             0,
@@ -123,11 +152,18 @@ test("floating player", async (t) => {
         }
         assert.equal(await play.getAttribute("aria-label"), "Replay");
         await update({ cost: { usd: 0.001, words: 1, scope: "selection" } });
-        assert.equal(
-          await player.locator("[data-cost]").textContent(),
-          "Est. < US$0.01 · 1 word · selection",
+        await assertCost("1 word selected", "Under US$0.01");
+        await update({
+          cost: { usd: 24.58, words: 157234, scope: "document" },
+        });
+        await assertCost("157,234 words in this document", "About US$24.58");
+        await update({ cost: null });
+        assert.ok(
+          await cost.isHidden(),
+          "hide both fields without an estimate",
         );
         await update({ cost: ready.cost });
+        await assertCost("1,234 words in this article", "About US$0.20");
       });
 
       await t.test("Escape dismisses only the open picker", async () => {

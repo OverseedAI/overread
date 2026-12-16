@@ -80,10 +80,22 @@ button:disabled, input:disabled { opacity: 0.38; cursor: default; }
 }
 .head .title { margin-right: 5px; }
 .copy { flex: 1; min-width: 0; }
-.title, .cost { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.title { font-size: 14px; font-weight: 620; letter-spacing: -0.01em; }
-.cost { grid-column: 1 / -1; font-size: 12px; color: var(--secondary); }
-.cost:empty, .status:empty { display: none; }
+.title {
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-size: 14px; font-weight: 620; letter-spacing: -0.01em;
+}
+.cost {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 8px;
+  padding-right: 6px;
+  font-size: clamp(11px, 3.5vw, 12px);
+  color: var(--secondary);
+}
+[data-estimate] { white-space: nowrap; }
+.cost[hidden], .status:empty { display: none; }
 .body { padding: 0 14px 12px; }
 .timeline {
   display: grid;
@@ -261,6 +273,7 @@ input:is(:hover, :focus-visible, :active)::-webkit-slider-thumb { transform: sca
 .collapsed .mini { display: flex; }
 @media (max-width: 330px) {
   .head { padding-left: 10px; }
+  .cost { padding-right: 1px; }
   .body { padding-inline: 9px; }
   .foot { grid-template-columns: minmax(0, 1fr) 70px 76px; gap: 5px; }
   .foot select { padding-left: 7px; }
@@ -336,7 +349,7 @@ input:is(:hover, :focus-visible, :active)::-webkit-slider-thumb { transform: sca
         ${button("settings", "Open settings", I.gear)}
         ${button("collapse", "Minimize player", I.min)}
         ${close}
-        <div class="cost" data-cost></div>
+        <div class="cost" data-cost hidden><span data-count></span> <span data-estimate></span></div>
       </div>
       <div class="body">
         <div class="status" data-status role="status" aria-live="polite"></div>
@@ -386,6 +399,8 @@ input:is(:hover, :focus-visible, :active)::-webkit-slider-thumb { transform: sca
       voiceSel = q("[data-voice]"),
       speedSel = q("[data-speed]"),
       costEl = q("[data-cost]"),
+      countEl = q("[data-count]"),
+      estimateEl = q("[data-estimate]"),
       previewEl = q(".seek-preview"),
       statusEl = q("[data-status]");
     var titleEl = q("[data-title]"),
@@ -678,15 +693,23 @@ input:is(:hover, :focus-visible, :active)::-webkit-slider-thumb { transform: sca
         titleEl.title = miniTitle.title = title;
       }
       const cost = state.cost;
+      const hideCost = !cost;
+      if (costEl.hidden !== hideCost) costEl.hidden = hideCost;
       if (cost) {
-        const amount =
-          cost.usd < 0.01 ? "< US$0.01" : "US$" + cost.usd.toFixed(2);
         const words =
           cost.words === 1 ? "1 word" : wordCount.format(cost.words) + " words";
-        const line = `Est. ${amount} · ${words} · ${cost.scope}`;
-        if (costEl.textContent !== line)
-          costEl.textContent = costEl.title = line;
-      } else setText(costEl, "");
+        const context =
+          cost.scope === "selection"
+            ? "selected"
+            : cost.scope === "document"
+              ? "in this document"
+              : "in this article";
+        setText(countEl, words + " " + context);
+        setText(
+          estimateEl,
+          cost.usd < 0.01 ? "Under US$0.01" : "About US$" + cost.usd.toFixed(2),
+        );
+      }
 
       // The button already conveys play/pause. Only transient loading needs
       // an additional cue, and only errors need their own line of text.
