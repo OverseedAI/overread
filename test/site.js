@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import manifest from "../manifest.json" with { type: "json" };
 
@@ -12,6 +13,41 @@ test("landing page", async (t) => {
     executablePath: process.env.CHROMIUM,
   });
   t.after(() => browser.close());
+
+  await t.test(
+    "seek in a clip served without HTTP range support",
+    async (t) => {
+      const page = await browser.newPage({ offline: true });
+      t.after(() => page.close());
+      page.setDefaultTimeout(3500);
+      const origin = "https://overread.test/";
+      let downloads = 0;
+      await page.route(origin + "**", (route) => {
+        const file = route.request().url().slice(origin.length) || "index.html";
+        if (file === "lookout.mp3") downloads++;
+        return route.fulfill({
+          status: 200,
+          path: fileURLToPath(new URL(file, siteUrl)),
+        });
+      });
+      await page.goto(origin);
+      await page.waitForFunction(
+        () => document.querySelector("audio").readyState >= 1,
+      );
+      const slider = page.getByRole("slider", { name: "Sample position" });
+      await slider.press("ArrowRight");
+      await page.waitForFunction(() => {
+        const audio = document.querySelector("audio");
+        return audio.paused && !audio.seeking && audio.currentTime > 0.15;
+      });
+      await page.getByText("nothing", { exact: true }).click();
+      await page.waitForFunction(() => {
+        const audio = document.querySelector("audio");
+        return !audio.paused && !audio.seeking && audio.currentTime > 10;
+      });
+      assert.equal(downloads, 1);
+    },
+  );
 
   for (const [width, height] of [
     [320, 720],
