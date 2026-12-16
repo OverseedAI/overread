@@ -1,5 +1,6 @@
 import { estimate } from "./pricing.js";
 import { createVoicePicker } from "./voice-picker.js";
+import { reportUsage } from "./usage.js";
 
 createVoicePicker(document.getElementById("voice"));
 
@@ -7,28 +8,101 @@ const modelChoices = document.querySelectorAll('input[name="model"]');
 const models = document.getElementById("form").elements.namedItem("model");
 
 function updatePrices() {
-  const precise = document.getElementById("precise").checked;
   const instructions = document.getElementById("instructions").value;
   const article = { words: 1000, chars: 6000, passages: 20 };
   for (const choice of modelChoices) {
     const cost = estimate(article, {
       model: choice.value,
-      precise,
       instructions,
     });
     choice.parentElement.querySelector(".price").textContent = cost
       ? "US$" + cost.usd.toFixed(2)
       : "Price unavailable";
   }
-  document.getElementById("estimate").textContent =
-    (precise
-      ? "Estimates include precise tracking. "
-      : "Prices are estimates. ") +
-    "Both models support all 10 voices and reading instructions.";
 }
-for (const id of ["precise", "instructions"])
-  document.getElementById(id).addEventListener("input", updatePrices);
+document.getElementById("instructions").addEventListener("input", updatePrices);
 updatePrices();
+
+function setupUsage() {
+  const toggle = document.getElementById("usage-toggle");
+  const info = document.getElementById("usage-info");
+  const clear = document.getElementById("clear-usage");
+  const error = document.getElementById("usage-error");
+  const number = new Intl.NumberFormat("en-US");
+  const money = new Intl.NumberFormat("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  function duration(seconds) {
+    if (seconds > 0 && seconds < 1) return "<1s";
+    const s = Math.round(seconds);
+    if (s < 60) return s + "s";
+    if (s < 3600) return Math.floor(s / 60) + "m " + (s % 60) + "s";
+    return Math.floor(s / 3600) + "h " + (Math.floor(s / 60) % 60) + "m";
+  }
+  function render({ days, usd, words, seconds, previews }) {
+    const period = document.getElementById("usage-" + days);
+    const cost =
+      usd > 0 && usd < 0.01 ? "< US$0.01" : "US$" + money.format(usd);
+    period.querySelector("strong").textContent = cost;
+    const stats = [
+      number.format(words) + (words === 1 ? " word" : " words"),
+      duration(seconds) + " audio",
+    ];
+    if (previews)
+      stats.push(
+        number.format(previews) + (previews === 1 ? " preview" : " previews"),
+      );
+    period.querySelector("p").replaceChildren(
+      ...stats.map((text) => {
+        const stat = document.createElement("span");
+        stat.textContent = text;
+        return stat;
+      }),
+    );
+  }
+  async function refresh() {
+    try {
+      const { periods } = await chrome.runtime.sendMessage({ action: "usage" });
+      periods.forEach(render);
+      clear.disabled = !periods.some((p) => p.usd || p.words || p.seconds);
+      error.hidden = true;
+    } catch {
+      error.textContent =
+        "Usage history is unavailable. Reopen Settings to retry.";
+      error.hidden = false;
+    }
+  }
+  toggle.onclick = () => {
+    info.hidden = !info.hidden;
+    toggle.setAttribute("aria-expanded", String(!info.hidden));
+  };
+  clear.onclick = async () => {
+    if (
+      !confirm("Clear local usage history? This won’t change your OpenAI bill.")
+    )
+      return;
+    try {
+      const result = await chrome.runtime.sendMessage({ action: "clearUsage" });
+      if (!result?.ok) throw Error();
+      await refresh();
+    } catch {
+      error.textContent = "Couldn’t clear usage history.";
+      error.hidden = false;
+    }
+  };
+  chrome.runtime.onMessage.addListener((message) => {
+    if (message.action === "usageChanged" && !document.hidden) refresh();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) refresh();
+  });
+  setInterval(() => {
+    if (!document.hidden) refresh();
+  }, 60_000);
+  refresh();
+}
+setupUsage();
 
 (function () {
   var $ = function (id) {
@@ -46,7 +120,6 @@ updatePrices();
     speed: $("speed"),
     speedOut: $("speed-out"),
     follow: $("follow"),
-    precise: $("precise"),
     consent: $("consent"),
     save: $("save"),
     msg: $("msg"),
@@ -143,7 +216,6 @@ updatePrices();
       els.speed.value = String(sp);
       setSpeedOut();
       els.follow.checked = o.follow !== false;
-      els.precise.checked = !!o.precise;
       updatePrices();
     });
   }
@@ -178,7 +250,6 @@ updatePrices();
       instructions: els.instructions.value.trim(),
       speed: parseFloat(els.speed.value) || 1,
       follow: els.follow.checked,
-      precise: els.precise.checked,
     };
     rpc({ action: "save", value: value }).then(function (r) {
       els.save.disabled = false;
@@ -309,6 +380,7 @@ updatePrices();
           { model, instructions },
           "As the sun rose over the lake, the first ferry slipped quietly away from the dock.",
           job.controller.signal,
+          { onUsage: reportUsage },
         ));
         if (job !== active) return;
         if (samples.size >= 20) samples.delete(samples.keys().next().value);

@@ -18,7 +18,7 @@ async function waitUntil(description, check) {
 
 const dir = await mkdtemp(resolve(tmpdir(), "overread-popup-"));
 await cp(resolve("dist"), dir, { recursive: true });
-// Exercise the full launch path offline with a silent clip in the test copy.
+// Exercise the full launch path offline with synthetic PCM in the test copy.
 if (!process.env.OPENAI_API_KEY) {
   await cp(dir + "/realtime.js", dir + "/original.js");
   await writeFile(
@@ -31,7 +31,17 @@ if (!process.env.OPENAI_API_KEY) {
       globalThis.requests = (globalThis.requests ?? 0) + 1;
       return "fixture";
     }
-    export async function narrate() { return {blob: wav([new Uint8Array(48000 * 30)])}; }
+    export async function narrate(secret, settings, text, signal, {onUsage, onFirstAudio}) {
+      signal.throwIfAborted();
+      onFirstAudio?.();
+      onUsage({ usd: 0.012, words: text.split(" ").length, seconds: 30 });
+      const pcm = new Int16Array(24000 * 30);
+      if (text === "Quiet evening. Morning returns.") {
+        pcm.fill(100, 0, 24000 * 6);
+        pcm.fill(100, 24000 * 21, 24000 * 28);
+      }
+      return {blob: wav([new Uint8Array(pcm.buffer)]), transcript: text};
+    }
   `,
   );
 }
@@ -54,7 +64,11 @@ const ctx = await chromium.launchPersistentContext("", {
   channel: "chromium",
   executablePath: process.env.CHROMIUM,
   headless: true,
-  args: ["--disable-extensions-except=" + dir, "--load-extension=" + dir],
+  args: [
+    "--mute-audio",
+    "--disable-extensions-except=" + dir,
+    "--load-extension=" + dir,
+  ],
 });
 ctx.setDefaultTimeout(8000);
 try {
@@ -82,6 +96,11 @@ try {
   const options = await ctx.newPage();
   await options.goto(root + "options.html");
   await options.waitForTimeout(200);
+  const usage = () =>
+    launcher.evaluate(
+      async () =>
+        (await chrome.runtime.sendMessage({ action: "usage" })).periods[0],
+    );
   const picker = options.locator("#voice");
   await picker.click();
   assert.deepEqual(await picker.locator("legend").allTextContents(), [
@@ -126,6 +145,20 @@ try {
     }
     await Promise.all(pending.map((route) => route.abort()));
     await options.unroute(endpoint);
+    assert.equal((await usage()).usd, 0, "stopped before generating audio");
+    await options.route(endpoint, (route) =>
+      route.fulfill({ json: { value: "fixture" } }),
+    );
+    await sample();
+    await options.click("#preview");
+    await sample();
+    await options.click("#preview");
+    await waitUntil(
+      "one generated preview",
+      async () => (await usage()).previews === 1,
+    );
+    assert.equal((await usage()).usd, 0.012, "cached sample is free");
+    await options.unroute(endpoint);
   }
   async function sample() {
     await options.click("#preview");
@@ -167,9 +200,11 @@ try {
     "US$0.16\n/ 1,000 words",
     "US$0.53\n/ 1,000 words",
   ]);
-  await options.check("#precise");
-  assert.deepEqual(await prices.allTextContents(), ["US$0.20", "US$0.57"]);
-  await options.uncheck("#precise");
+  assert.equal(await options.locator("#precise").count(), 0);
+  assert.match(
+    await options.locator("label:has(#follow)").innerText(),
+    /on this device/,
+  );
   if (!process.env.OPENAI_API_KEY) {
     assert.equal(await options.innerText("#key-badge"), "This session");
     for (const width of [320, 390, 861, 1120]) {
@@ -341,8 +376,17 @@ try {
     async () => (await saved()).voice === "cedar",
   );
   assert(!(await sw.evaluate(() => chrome.offscreen.hasDocument())));
+  if (!process.env.OPENAI_API_KEY)
+    assert.equal((await usage()).seconds, 30, "opening and cueing are free");
   await player('[data-act="toggle"]');
   await waitForPlayback(true);
+  if (!process.env.OPENAI_API_KEY) {
+    await waitUntil(
+      "first generated reading",
+      async () => (await usage()).seconds === 60,
+    );
+    assert.equal((await usage()).previews, 1);
+  }
   await icon();
   const playing = await player();
   assert.equal(playing.play, "Pause");
@@ -389,6 +433,11 @@ try {
     await player('[data-act="toggle"]');
     await waitForPlayback(true);
     assert.ok((await player()).position < 100);
+    assert.equal(
+      (await usage()).seconds,
+      90,
+      "regenerating after cache loss counts once, replay is free",
+    );
     await player("[data-scrub]", "980");
     await waitForPlayback(false, true);
     assert.equal((await player()).play, "Replay");
@@ -422,9 +471,55 @@ try {
     });
     assert.equal(await requests(), before + 1);
     await player('[data-act="stop"]');
+    // Simulate an upgrade. A click on the first word after a long pause
+    // should seek directly to the new phrase with no transcription request.
+    await sw.evaluate(async () => {
+      const { settings } = await chrome.storage.local.get("settings");
+      await chrome.storage.local.set({
+        settings: { ...settings, precise: true },
+      });
+      globalThis.uploads = 0;
+      globalThis.fetch = async () => {
+        globalThis.uploads++;
+        throw Error("Unexpected network request in offline playback");
+      };
+    });
+    assert(!("precise" in (await saved())));
+    await article.evaluate(() => {
+      document.querySelector("article").innerHTML =
+        'Quiet evening. <span id="morning">Morning</span> returns.';
+    });
+    await icon();
+    await article.locator("#morning").dblclick();
+    await player('[data-act="toggle"]');
+    await waitForPlayback(true);
+    const afterPause = await inspect();
+    assert.equal(afterPause.word, 2);
+    assert(afterPause.elapsed >= 21 && afterPause.elapsed < 23);
+    assert.equal(await sw.evaluate(() => globalThis.uploads), 0);
+    await player('[data-act="stop"]');
+    await article.evaluate(() => getSelection().removeAllRanges());
+    // A long reading should charge for the current passage and both
+    // generated buffers, even when the listener stops during the first one.
+    await article.evaluate(() => {
+      document.querySelector("article").textContent = Array.from(
+        { length: 50 },
+        (_, i) => "An owl sang from tree number " + i + ".",
+      ).join(" ");
+    });
+    const initialUsage = await usage();
+    await icon();
+    await player('[data-act="toggle"]');
+    await waitForPlayback(true);
+    await waitUntil(
+      "both generated buffers",
+      async () => (await usage()).seconds === initialUsage.seconds + 90,
+    );
+    await player('[data-act="stop"]');
+    assert.equal((await usage()).previews, initialUsage.previews);
   }
   console.log(
-    "Toolbar, single player, estimates, voice, follow, cue, pause and replay OK",
+    "Toolbar, single player, estimates, usage, voice, follow, cue, pause and replay OK",
   );
 } finally {
   await ctx.close();

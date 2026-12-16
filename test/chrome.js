@@ -106,6 +106,67 @@ try {
     }),
   );
   console.log("Options and encrypted key round trip OK");
+  const totals = () =>
+    p.evaluate(
+      async () =>
+        (await chrome.runtime.sendMessage({ action: "usage" })).periods,
+    );
+  assert.deepEqual(
+    (await totals()).map((row) => row.usd),
+    [0, 0],
+  );
+  // Seed the isolated browser only. Charge one reading inside each window
+  // and a pair of simultaneous previews, then check display and persistence.
+  await p.evaluate(async () => {
+    const { recordUsage } = await import("./usage.js");
+    const clock = Date.now;
+    const day = 86400000;
+    try {
+      for (const age of [31, 8, 1]) {
+        Date.now = () => clock() - age * day;
+        await recordUsage({ usd: 0.25, words: 1000, seconds: 380 }, false);
+      }
+    } finally {
+      Date.now = clock;
+    }
+    await Promise.all(
+      Array.from({ length: 2 }, () =>
+        chrome.runtime.sendMessage({
+          action: "recordUsage",
+          clip: { usd: 0.005, words: 12, seconds: 4 },
+        }),
+      ),
+    );
+  });
+  const waitForCost = (value) =>
+    p.waitForFunction(
+      (value) =>
+        document.querySelector("#usage-7 strong").textContent === value,
+      value,
+      { timeout: 3500 },
+    );
+  await waitForCost("US$0.26");
+  assert.equal(await p.innerText("#usage-30 strong"), "US$0.51");
+  assert.match(
+    await p.innerText("#usage-7 p"),
+    /1,024 words.*6m 28s audio.*2 previews/s,
+  );
+  await p.reload();
+  await waitForCost("US$0.26");
+  assert.deepEqual(
+    (await totals()).map((row) => row.words),
+    [1024, 2024],
+  );
+  await p.click("#usage-toggle");
+  p.once("dialog", (d) => d.dismiss());
+  await p.click("#clear-usage");
+  assert.equal((await totals())[0].words, 1024);
+  p.once("dialog", (d) => d.accept());
+  await p.click("#clear-usage");
+  await waitForCost("US$0.00");
+  assert.equal((await totals())[1].words, 0);
+  assert(await p.isVisible("#key-badge"));
+  console.log("Rolling usage, simultaneous previews, reload and clear OK");
   const article = await ctx.newPage();
   await article.route("https://fixture.invalid/", (route) =>
     route.fulfill({

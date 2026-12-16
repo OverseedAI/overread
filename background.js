@@ -2,6 +2,7 @@ import { voiceGroups } from "./voice-picker.js";
 import { estimate } from "./pricing.js";
 import { estimatedSeconds } from "./timing.js";
 import { authorize, models, voices } from "./realtime.js";
+import { clearUsage, readUsage, recordUsage } from "./usage.js";
 const { session, local } = chrome.storage;
 local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
 const defaults = {
@@ -9,7 +10,6 @@ const defaults = {
   voice: "marin",
   speed: 1,
   follow: true,
-  precise: false,
   remember: false,
   consent: false,
 };
@@ -21,7 +21,10 @@ const audio = (message) =>
 async function prefs() {
   const { settings } = await local.get("settings");
   const { instructions = "" } = await session.get("instructions");
-  return { ...defaults, ...settings, instructions };
+  const current = { ...defaults, instructions };
+  for (const k of Object.keys(defaults))
+    if (settings?.[k] !== undefined) current[k] = settings[k];
+  return current;
 }
 // Profile encryption protects against accidental disclosure, not access to the whole profile.
 async function vaultKey() {
@@ -59,8 +62,7 @@ async function save(v) {
     model: v.model,
     speed: Math.min(7, Math.max(0.75, +v.speed || 1)),
   };
-  for (const k of ["consent", "follow", "precise", "remember"])
-    settings[k] = !!v[k];
+  for (const k of ["consent", "follow", "remember"]) settings[k] = !!v[k];
   await audio({ action: "reset" }).catch(() => {});
 
   if (settings.remember && token) {
@@ -162,6 +164,11 @@ async function route(m, s) {
   const options = s.url === url("options.html");
   const reader = s.url?.startsWith(url("reader.html"));
   const engine = s.url === url("offscreen.html");
+  if ((engine || options) && m.action === "recordUsage") {
+    await recordUsage(m.clip, options);
+    chrome.runtime.sendMessage({ action: "usageChanged" }).catch(() => {});
+    return { ok: true };
+  }
   if (engine) {
     if (m.action === "state") {
       await tabSend(m.id, m);
@@ -177,33 +184,15 @@ async function route(m, s) {
         }),
       };
     }
-    if (m.action === "align") {
-      const p = await prefs();
-      if (!p.consent || !p.precise) return {};
-      const form = new FormData();
-      form.append(
-        "file",
-        new Blob([Uint8Array.from(atob(m.data), (x) => x.charCodeAt(0))], {
-          type: "audio/wav",
-        }),
-        "clip.wav",
-      );
-      form.append("model", "whisper-1");
-      form.append("response_format", "verbose_json");
-      form.append("timestamp_granularities[]", "word");
-      const res = await fetch(
-        "https://api.openai.com/v1/audio/transcriptions",
-        {
-          method: "POST",
-          headers: { Authorization: "Bearer " + (await key()) },
-          body: form,
-        },
-      );
-      if (res.ok) return { words: (await res.json()).words };
-    }
     return {};
   }
   if (options) {
+    if (m.action === "usage") return { periods: await readUsage() };
+    if (m.action === "clearUsage") {
+      await clearUsage();
+      chrome.runtime.sendMessage({ action: "usageChanged" }).catch(() => {});
+      return { ok: true };
+    }
     if (m.action === "preview") {
       if (!m.consent) throw Error("Review sharing before previewing.");
       const token = await key();

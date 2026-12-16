@@ -65,6 +65,45 @@
         </ol>
       </section>
 
+      <section class="card usage" aria-labelledby="usage-h" id="usage">
+        <div class="usage-intro">
+          <div>
+            <h2 id="usage-h">Usage and spending</h2>
+            <p class="hint">Estimates for this browser</p>
+          </div>
+          <button
+            type="button"
+            id="usage-toggle"
+            aria-controls="usage-info"
+            aria-expanded="false"
+          >
+            Details
+          </button>
+        </div>
+        <div class="period" id="usage-7">
+          <h3>Last 7 days</h3>
+          <strong>—</strong>
+          <p class="hint"></p>
+        </div>
+        <div class="period" id="usage-30">
+          <h3>Last 30 days</h3>
+          <strong>—</strong>
+          <p class="hint"></p>
+        </div>
+        <div id="usage-info" hidden>
+          <p class="hint">
+            Each period includes previews and audio generated ahead. Cached
+            replays are free. Costs use OpenAI token counts when available and
+            can differ from your bill. This browser keeps only usage numbers and
+            timestamps. Earlier activity can’t be imported.
+          </p>
+          <button type="button" class="btn sm" id="clear-usage">
+            Clear usage history
+          </button>
+        </div>
+        <p id="usage-error" class="msg err" role="status" hidden></p>
+      </section>
+
       <form class="card" id="form" aria-labelledby="set-h" novalidate>
         <div class="cols">
           <div class="col">
@@ -134,18 +173,9 @@
                 <input id="follow" type="checkbox" />
                 <span
                   ><strong>Follow along</strong><br /><span class="hint"
-                    >Scroll the page and highlight the passage being read.</span
-                  ></span
-                >
-              </label>
-              <label class="check">
-                <input id="precise" type="checkbox" />
-                <span
-                  ><strong>Precise word tracking</strong><br /><span
-                    class="hint"
-                    >Sends audio back to OpenAI for Whisper word timing at extra
-                    cost. After February 26, 2027, Overread uses estimated
-                    timing.</span
+                    >Highlight each word and scroll as you listen. Timing is
+                    estimated on this device with no extra upload or
+                    charge.</span
                   ></span
                 >
               </label>
@@ -185,7 +215,10 @@
                   >
                 </label>
               </div>
-              <p class="hint" id="estimate" aria-live="polite"></p>
+              <p class="hint" id="estimate">
+                Prices are estimates. Both models support all 10 voices and
+                reading instructions.
+              </p>
             </fieldset>
             <fieldset>
               <legend>Voice and playback</legend>

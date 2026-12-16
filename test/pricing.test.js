@@ -15,10 +15,8 @@ test("estimate includes repeated prompts, transcript and audio at original speed
     estimate(page, { model: "gpt-realtime-2.1" }).usd,
     (3100 * 4 + 1500 * 24 + 7600 * 64) / 1e6,
   );
-  assert.equal(
-    estimate(page, { ...prefs, precise: true }).usd,
-    mini.usd + (380 / 60) * 0.006,
-  );
+  // Upgrading with the legacy preference must never add a surcharge.
+  assert.deepEqual(estimate(page, { ...prefs, precise: true }), mini);
 });
 test("no misleading price on empty pages or unknown models", () => {
   assert.equal(estimate({}, prefs), null);

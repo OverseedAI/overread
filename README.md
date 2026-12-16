@@ -4,10 +4,12 @@ A standalone Manifest V3 extension for listening to articles, selected text, pas
 
 ## Install
 
-1. Unzip the release, or run `pnpm install --frozen-lockfile && pnpm build` with Node 24 and pnpm 10.
+1. Download `overread-<version>.zip` from the [latest release](https://github.com/OverseedAI/overread/releases/latest) and extract it to a permanent folder. To build from source, run `pnpm install --frozen-lockfile && pnpm build` with Node 24 and pnpm 10.
 2. On `chrome://extensions`, enable Developer mode and choose **Load unpacked**. Select the folder containing manifest.json (dist for source builds). Keep this folder in place.
 3. Open **Extension options**. Enter a dedicated OpenAI project key, pick a voice, review the data sharing notice and save. Start with Marin and gpt-realtime-2.1-mini.
 4. Click the toolbar icon and press **Play** in the floating player, or press Option+Shift+R on Mac (Alt+Shift+R elsewhere). Select a passage first to limit reading. The page context menu works too. For local PDFs and pasted text use the options page. For a direct web PDF URL ending in .pdf, click the extension and grant the requested site access to open it.
+
+**Updating an existing install** — Finish playback, replace the files in the same unpacked folder and click **Reload** on Overread at `chrome://extensions`. Keeping the folder and extension ID preserves saved settings and local usage history. A key saved only for the session may need to be entered again.
 
 ## Voice previews and cost
 
@@ -15,9 +17,21 @@ Choose a voice and model in Settings, review sharing and click **Preview voice**
 
 The floating player shows a word count and estimated price for one complete reading of the detected article, selection or document. Both use the text queued for narration. No page text goes to OpenAI for an estimate.
 
+### Usage and spending
+
+Settings shows estimated spend in USD, words, generated audio time and voice previews for the last 7 and 30 days. Each window rolls forward from the current time. Tracking starts with the first new clip in this version and covers this browser profile across API keys. It cannot import earlier usage or activity in other apps.
+
+Each new generation counts once, including voice samples and audio buffered ahead. Replaying a cached clip is free. Changing voices or losing the cache can trigger new charges. Audio time measures generation at the original speed, even if you listen faster or stop early.
+
+Overread prices the input, cached input, text output and audio output tokens reported by OpenAI. When a stream ends without a usage report, it estimates the cost from the prompt and the audio and transcript received. Interrupted requests and account-specific rates can make your actual bill different.
+
+Only timestamps, amounts, word counts, audio duration and whether a clip was a preview go into local usage history. Records older than 30 days are discarded when reading or updating history. **Details → Clear usage history** removes those records without changing your key, settings, cached audio or OpenAI bill.
+
+### Article detection and estimates
+
 Overread looks for the main story using article markup, paragraph length, punctuation and link density. It keeps headings, lists and inline text while filtering common navigation, promotions, comments and related links. Select text first to read a specific passage, including text outside the detected article.
 
-The USD estimate uses [standard rates](https://developers.openai.com/api/docs/pricing), roughly 158 words per minute, four characters per text token, per-passage prompts, spoken output and optional Whisper tracking. Speed changes happen locally. Language, delivery, cache hits, retries and partial playback can change the final bill.
+The USD estimate uses [standard rates](https://developers.openai.com/api/docs/pricing), roughly 158 words per minute, four characters per text token, per-passage prompts, spoken output and the transcript. Speed changes happen locally. Language, delivery, cache hits, retries and partial playback can change the final bill.
 
 ## Playback
 
@@ -31,7 +45,7 @@ The player estimates duration until each passage arrives. Overread starts with a
 
 Changing the voice during playback regenerates the current passage and may incur additional charges. While paused, you can choose a new voice or move to another passage without requesting new audio until you press Play. Slow connections or high playback speeds may cause buffering. Audio is cached in memory up to 96 MiB. Stop playback before clearing the cache to discard active buffers. Chrome may discard the offscreen audio document after 30 seconds of silence, which loses cached clips. Resume then uses the last approximate position and may incur new charges.
 
-AI narration can misread, omit, or paraphrase text. Word positions are estimated locally by default. Optional precise tracking sends generated audio for paid Whisper word timestamps and falls back to estimates when unavailable or word counts differ. OpenAI has [scheduled retirement](https://developers.openai.com/api/docs/deprecations) of whisper-1 for February 26, 2027. Speech generation uses the [Realtime WebSocket API](https://developers.openai.com/api/docs/guides/voice-websockets), independent of that option.
+Overread estimates word positions on your device using pauses in the audio and the transcript that comes with [Realtime narration](https://developers.openai.com/api/docs/guides/voice-websockets). Highlighting and double-click seeking use the same timing. There is no second upload or transcription charge, even if you previously enabled precise tracking. Highlights can drift, especially if the narrator skips or changes words.
 
 ## Privacy and limits
 
