@@ -85,8 +85,21 @@ function update() {
 }
 
 function unavailable() {
+  label.textContent = "Unavailable";
   hint.textContent = "Couldn’t play the recording. Please reload to retry.";
   hint.hidden = false;
+}
+
+async function prepareSample() {
+  // The static host can return the entire clip for a range request. A local
+  // blob lets the browser seek to any word without fetching the clip again.
+  if (location.protocol !== "file:") {
+    const response = await fetch(audio.src);
+    if (!response.ok) throw new Error("Could not load sample");
+    audio.src = URL.createObjectURL(await response.blob());
+  }
+  audio.preload = "auto";
+  audio.load();
 }
 
 async function start() {
@@ -99,16 +112,17 @@ async function start() {
 
 function metadata() {
   if (!Number.isFinite(audio.duration)) return;
+  passage.replaceChildren(
+    ...words.flatMap((word, i) => (i ? [" ", word] : [word])),
+  );
+  play.disabled = slider.disabled = speed.disabled = false;
+  label.textContent = "Play sample";
+  hint.hidden = false;
   slider.max = audio.duration;
   duration.textContent = clock(audio.duration);
   paint();
 }
 
-audio.addEventListener("loadedmetadata", metadata);
-audio.addEventListener("error", unavailable);
-for (const event of ["play", "pause", "ended", "seeked"]) {
-  audio.addEventListener(event, update);
-}
 play.addEventListener("click", () => (audio.paused ? start() : audio.pause()));
 speed.addEventListener("change", () => {
   audio.playbackRate = Number(speed.value);
@@ -123,16 +137,17 @@ slider.addEventListener("keydown", (event) => {
 });
 
 if (words.length === starts.length && audio.canPlayType("audio/mpeg")) {
-  passage.replaceChildren(
-    ...words.flatMap((word, i) => (i ? [" ", word] : [word])),
-  );
+  audio.addEventListener("loadedmetadata", metadata, { once: true });
+  audio.addEventListener("error", unavailable);
+  for (const event of ["play", "pause", "ended", "seeked"]) {
+    audio.addEventListener(event, update);
+  }
   audio.controls = false;
   audio.hidden = true;
   player.hidden = false;
-  hint.hidden = false;
-  if (audio.readyState >= 1) metadata();
-  else paint();
-  if (audio.error) unavailable();
+  play.disabled = slider.disabled = speed.disabled = true;
+  label.textContent = "Loading…";
+  prepareSample().catch(unavailable);
 }
 
 const cost = document.getElementById("cost");
