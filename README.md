@@ -4,10 +4,12 @@ A standalone Manifest V3 extension for listening to articles, selected text, pas
 
 ## Install
 
-1. Unzip the release, or run `pnpm install --frozen-lockfile && pnpm build` with Node 24 and pnpm 10.
+1. Download `overread-<version>.zip` from the [latest release](https://github.com/OverseedAI/overread/releases/latest) and extract it to a permanent folder. To build from source, run `pnpm install --frozen-lockfile && pnpm build` with Node 24 and pnpm 10.
 2. On `chrome://extensions`, enable Developer mode and choose **Load unpacked**. Select the folder containing manifest.json (dist for source builds). Keep this folder in place.
 3. Open **Extension options**. Enter a dedicated OpenAI project key, pick a voice, review the data sharing notice and save. Start with Marin and gpt-realtime-2.1-mini.
 4. Click the toolbar icon and press **Play** in the floating player, or press Option+Shift+R on Mac (Alt+Shift+R elsewhere). Select a passage first to limit reading. The page context menu works too. For local PDFs and pasted text use the options page. For a direct web PDF URL ending in .pdf, click the extension and grant the requested site access to open it.
+
+**Updating an existing install** — Finish playback, replace the files in the same unpacked folder and click **Reload** on Overread at `chrome://extensions`. Keeping the folder and extension ID preserves saved settings and local usage history. A key saved only for the session may need to be entered again.
 
 ## Voice previews and cost
 
