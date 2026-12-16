@@ -3,6 +3,19 @@ import { resolve } from "node:path";
 import assert from "node:assert/strict";
 import { mkdtemp, cp, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
+import { setTimeout as delay } from "node:timers/promises";
+
+// Wait for the result of asynchronous extension messages. This version of
+// Playwright treats a returned Promise itself as a truthy waitForFunction result.
+async function waitUntil(description, check) {
+  const deadline = Date.now() + (process.env.OPENAI_API_KEY ? 25000 : 6000);
+  do {
+    if (await check()) return;
+    await delay(40);
+  } while (Date.now() < deadline);
+  assert.fail("Timed out waiting for " + description);
+}
+
 const dir = await mkdtemp(resolve(tmpdir(), "overread-popup-"));
 await cp(resolve("dist"), dir, { recursive: true });
 // Exercise the full launch path offline with a silent clip in the test copy.
@@ -289,33 +302,42 @@ try {
     assert.equal(cued.speed, "1.5");
     assert.equal(cued.play, "Play");
   }
-  await launcher.waitForFunction(
-    async () =>
-      (await chrome.runtime.sendMessage({ action: "options" })).voice ===
-      "cedar",
+  const saved = () =>
+    launcher.evaluate(() => chrome.runtime.sendMessage({ action: "options" }));
+  const inspect = () =>
+    launcher.evaluate(async () => {
+      const [tab] = await chrome.tabs.query({
+        url: "https://fixture.invalid/*",
+      });
+      const result = await chrome.runtime
+        .sendMessage({
+          target: "audio",
+          action: "inspect",
+          id: tab.id,
+        })
+        .catch(() => null);
+      return result?.state;
+    });
+  const waitForPlayback = (playing, ended = false) => {
+    const button = ended ? "Replay" : playing ? "Pause" : "Play";
+    return waitUntil("playback and the " + button + " button", async () => {
+      const state = await inspect();
+      if (state?.error) throw Error(state.error);
+      return (
+        state?.elapsed > 0 &&
+        state.playing === playing &&
+        state.ended === ended &&
+        (!playing || state.status === "Reading") &&
+        (await player()).play === button
+      );
+    });
+  };
+  await waitUntil(
+    "voice preference",
+    async () => (await saved()).voice === "cedar",
   );
   assert(!(await sw.evaluate(() => chrome.offscreen.hasDocument())));
   await player('[data-act="toggle"]');
-  const waitForPlayback = async (playing) =>
-    launcher.waitForFunction(
-      async (playing) => {
-        const [tab] = await chrome.tabs.query({
-          url: "https://fixture.invalid/*",
-        });
-        const { state } =
-          (await chrome.runtime
-            .sendMessage({ target: "audio", action: "inspect", id: tab.id })
-            .catch(() => null)) ?? {};
-        if (state?.error) throw Error(state.error);
-        return (
-          state?.elapsed > 0 &&
-          state.playing === playing &&
-          (!playing || state.status === "Reading")
-        );
-      },
-      playing,
-      { timeout: 25000 },
-    );
   await waitForPlayback(true);
   await icon();
   const playing = await player();
@@ -335,17 +357,11 @@ try {
       following.wordBottom > 0 && following.wordBottom < following.playerTop,
     );
     await player('[data-act="follow"]');
-    await launcher.waitForFunction(async () => {
-      const [tab] = await chrome.tabs.query({
-        url: "https://fixture.invalid/*",
-      });
-      const { state } = await chrome.runtime.sendMessage({
-        target: "audio",
-        action: "inspect",
-        id: tab.id,
-      });
-      return !state.follow;
-    });
+    await waitUntil(
+      "Follow off",
+      async () =>
+        !(await inspect()).follow && (await player()).wordBottom === null,
+    );
   }
   await player('[data-act="toggle"]');
   await waitForPlayback(false);
@@ -353,10 +369,9 @@ try {
   if (!process.env.OPENAI_API_KEY) {
     await sw.evaluate(() => chrome.offscreen.closeDocument());
     await player("[data-speed]", "1.25");
-    await launcher.waitForFunction(
-      async () =>
-        (await chrome.runtime.sendMessage({ action: "options" })).speed ===
-        1.25,
+    await waitUntil(
+      "speed preference",
+      async () => (await saved()).speed === 1.25,
     );
     await player("[data-scrub]", "250");
     assert.equal((await player()).play, "Play");
@@ -364,6 +379,15 @@ try {
     await player('[data-act="toggle"]');
     await waitForPlayback(true);
     assert.ok((await player()).position >= 250);
+    await player("[data-scrub]", "1000");
+    await waitForPlayback(false, true);
+    assert.equal((await player()).play, "Replay");
+    await player('[data-act="toggle"]');
+    await waitForPlayback(true);
+    assert.ok((await player()).position < 100);
+    await player("[data-scrub]", "980");
+    await waitForPlayback(false, true);
+    assert.equal((await player()).play, "Replay");
   }
   await player('[data-act="stop"]');
   assert.equal(await article.locator("[data-overread-player]").count(), 0);
