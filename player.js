@@ -71,13 +71,18 @@ svg {
 button:disabled, input:disabled { opacity: 0.38; cursor: default; }
 [data-drag] { cursor: grab; touch-action: none; }
 .dragging [data-drag] { cursor: grabbing; }
-.head, .mini { display: flex; align-items: center; }
-.head { padding: 11px 8px 0 15px; }
-.head .copy { margin-right: 5px; }
+.head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3, 30px);
+  grid-template-rows: 28px auto;
+  align-items: center;
+  padding: 4px 8px 0 15px;
+}
+.head .title { margin-right: 5px; }
 .copy { flex: 1; min-width: 0; }
 .title, .cost { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .title { font-size: 14px; font-weight: 620; letter-spacing: -0.01em; }
-.cost { font-size: 12px; color: var(--secondary); margin-top: 2px; }
+.cost { grid-column: 1 / -1; font-size: 12px; color: var(--secondary); }
 .cost:empty, .status:empty { display: none; }
 .body { padding: 0 14px 12px; }
 .timeline {
@@ -243,7 +248,8 @@ input:is(:hover, :focus-visible, :active)::-webkit-slider-thumb { transform: sca
   overflow-wrap: anywhere;
 }
 .unavailable :is(.controls, .timeline, .foot, .cost, [data-act="collapse"]) { display: none; }
-.mini { display: none; padding: 6px; gap: 4px; }
+.unavailable .head { grid-template-columns: minmax(0, 1fr) repeat(2, 30px); }
+.mini { display: none; align-items: center; padding: 6px; gap: 4px; }
 .mini .play { width: 34px; height: 34px; margin: 0; }
 .mini .play svg { width: 17px; height: 17px; }
 .mini .title { font-size: 12px; }
@@ -293,6 +299,8 @@ input:is(:hover, :focus-visible, :active)::-webkit-slider-thumb { transform: sca
 
   var SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 3.5, 4, 5, 6, 7];
 
+  const wordCount = new Intl.NumberFormat("en-US");
+
   function fmt(s) {
     s = Math.max(0, Math.floor(Number(s) || 0));
     var h = Math.floor(s / 3600),
@@ -324,13 +332,11 @@ input:is(:hover, :focus-visible, :active)::-webkit-slider-thumb { transform: sca
     const close = button("stop", "Stop and close", I.close);
     dock.innerHTML = `
       <div class="head" data-drag>
-        <div class="copy">
-          <div class="title" data-title>Overread</div>
-          <div class="cost" data-cost></div>
-        </div>
+        <div class="title" data-title>Overread</div>
         ${button("settings", "Open settings", I.gear)}
         ${button("collapse", "Minimize player", I.min)}
         ${close}
+        <div class="cost" data-cost></div>
       </div>
       <div class="body">
         <div class="status" data-status role="status" aria-live="polite"></div>
@@ -675,7 +681,11 @@ input:is(:hover, :focus-visible, :active)::-webkit-slider-thumb { transform: sca
       if (cost) {
         const amount =
           cost.usd < 0.01 ? "< US$0.01" : "US$" + cost.usd.toFixed(2);
-        setText(costEl, "Est. " + amount + " · " + cost.scope);
+        const words =
+          cost.words === 1 ? "1 word" : wordCount.format(cost.words) + " words";
+        const line = `Est. ${amount} · ${words} · ${cost.scope}`;
+        if (costEl.textContent !== line)
+          costEl.textContent = costEl.title = line;
       } else setText(costEl, "");
 
       // The button already conveys play/pause. Only transient loading needs

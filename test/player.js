@@ -12,7 +12,7 @@ const ready = {
   progress: 0,
   index: 0,
   passages: 3,
-  cost: { usd: 0.03, scope: "full article" },
+  cost: { usd: 0.2, words: 1234, scope: "full article" },
   voiceGroups,
   voice: "shimmer",
   speed: 1.75,
@@ -98,6 +98,15 @@ test("floating player", async (t) => {
           const box = await fits(player, name);
           assert.ok(box.height <= 185, "keep the dock compact");
           assert.ok(await status.isHidden(), name);
+          const cost = player.locator("[data-cost]");
+          assert.equal(
+            await cost.textContent(),
+            "Est. US$0.20 · 1,234 words · full article",
+          );
+          assert.ok(
+            await cost.evaluate((el) => el.scrollWidth <= el.clientWidth),
+            "cost and count fit on one line",
+          );
           assert.equal(
             await player.getByText(/^(Reading|Paused)$/i).count(),
             0,
@@ -113,6 +122,12 @@ test("floating player", async (t) => {
           );
         }
         assert.equal(await play.getAttribute("aria-label"), "Replay");
+        await update({ cost: { usd: 0.001, words: 1, scope: "selection" } });
+        assert.equal(
+          await player.locator("[data-cost]").textContent(),
+          "Est. < US$0.01 · 1 word · selection",
+        );
+        await update({ cost: ready.cost });
       });
 
       await t.test("Escape dismisses only the open picker", async () => {

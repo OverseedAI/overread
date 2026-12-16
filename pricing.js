@@ -20,5 +20,5 @@ export function estimate(stats, { model, precise, instructions = "" }) {
     (input * rates.input + text * rates.text + seconds * 20 * rates.audio) /
       1e6 +
     (precise ? (seconds / 60) * 0.006 : 0);
-  return { usd, scope, model, precise };
+  return { usd, words, scope, model, precise };
 }

@@ -273,7 +273,7 @@ try {
   await icon();
   const initial = await player();
   assert.equal(initial.play, "Play");
-  assert.match(initial.cost, /full article/);
+  assert.match(initial.cost, /23 words · full article/);
   assert.equal(initial.duration, "0:08");
   assert.ok((await player('[data-act="next"]')).position > 0);
   assert.equal((await player('[data-act="prev"]')).position, 0);
@@ -285,7 +285,7 @@ try {
     getSelection().selectAllChildren(document.querySelector("p")),
   );
   await icon();
-  assert.match((await player()).cost, /selection/);
+  assert.match((await player()).cost, /12 words · selection/);
   // Clicking player controls can clear the page selection.
   await article.evaluate(() => getSelection().removeAllRanges());
   await player("[data-voice]", "cedar");
@@ -346,7 +346,7 @@ try {
   await icon();
   const playing = await player();
   assert.equal(playing.play, "Pause");
-  assert.match(playing.cost, /selection/);
+  assert.match(playing.cost, /12 words · selection/);
   assert.equal(playing.status, "");
   if (!process.env.OPENAI_API_KEY) {
     assert.ok(playing.position >= 500);

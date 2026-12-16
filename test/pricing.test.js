@@ -5,6 +5,7 @@ const page = { words: 1000, chars: 6000, passages: 20, scope: "full article" };
 const prefs = { model: "gpt-realtime-2.1-mini" };
 test("estimate includes repeated prompts, transcript and audio at original speed", () => {
   const mini = estimate(page, prefs);
+  assert.equal(mini.words, page.words);
   assert.equal(mini.usd, (3100 * 0.6 + 1500 * 2.4 + 7600 * 20) / 1e6);
   assert.deepEqual(estimate(page, { ...prefs, speed: 3 }), mini);
   assert.ok(
