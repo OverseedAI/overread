@@ -16,17 +16,6 @@ function remember(key, clip) {
     cache.delete(first);
   }
 }
-async function align(clip, text) {
-  const reader = new FileReader();
-  reader.onload = async () => {
-    const r = await send({
-      action: "align",
-      data: reader.result.split(",")[1],
-    }).catch(() => null);
-    if (r?.words) clip.starts = timing(text, clip.duration, r.words);
-  };
-  reader.readAsDataURL(clip.blob);
-}
 class Playback {
   constructor({ client, id, title, parts, settings, cost }) {
     Object.assign(this, {
@@ -44,7 +33,6 @@ class Playback {
     });
     this.counts = parts.map((p) => p.split(" ").length);
     this.lengths = this.counts.map(estimatedSeconds);
-    this.timer = setInterval(() => this.emit(), 150);
   }
   get ended() {
     return (
@@ -98,11 +86,24 @@ class Playback {
   }
   emit() {
     if (active !== this) return;
+    clearTimeout(this.timer);
+    const state = this.snapshot();
+    if (this.playing && this.element) {
+      // Keep the timeline moving and wake up at the next word, even on
+      // faster playback. Paused and buffering states need no polling.
+      const next = this.clip.starts[state.word + 1];
+      const remaining = (next - this.element.currentTime) / state.speed;
+      const delay =
+        state.follow && next != null
+          ? Math.max(16, Math.min(150, remaining * 1000 + 1))
+          : 150;
+      this.timer = setTimeout(() => this.emit(), delay);
+    }
     send({
       action: "state",
       client: this.client,
       id: this.id,
-      state: this.snapshot(),
+      state,
     }).catch(() => {});
   }
   unload() {
@@ -114,7 +115,7 @@ class Playback {
     }
   }
   stop(notify = true) {
-    clearInterval(this.timer);
+    clearTimeout(this.timer);
     this.unload();
     for (const job of this.jobs.values()) job.ctrl.abort();
     active = null;
@@ -128,29 +129,40 @@ class Playback {
   }
   async fetch(i, signal) {
     const text = this.parts[i];
-    const { model, voice, instructions, precise } = this.settings;
-    const key = JSON.stringify([text, model, voice, instructions, precise]);
+    const { model, voice, instructions } = this.settings;
+    const key = JSON.stringify([text, model, voice, instructions]);
     let clip = cache.get(key);
     if (!clip) {
       const { secret, error } = await send({ action: "authorize", voice });
       signal.throwIfAborted();
       if (!secret) throw Error(error || "Authorization failed");
-      const { blob } = await narrate(secret, this.settings, text, signal, {
-        onUsage: reportUsage,
-        onFirstAudio: () => {
-          if (
-            active === this &&
-            this.playing &&
-            this.index === i &&
-            i + 1 < this.parts.length
-          )
-            this.load(i + 1);
+      const { blob, transcript } = await narrate(
+        secret,
+        this.settings,
+        text,
+        signal,
+        {
+          onUsage: reportUsage,
+          onFirstAudio: () => {
+            if (
+              active === this &&
+              this.playing &&
+              this.index === i &&
+              i + 1 < this.parts.length
+            )
+              this.load(i + 1);
+          },
         },
-      });
-      const duration = (blob.size - 44) / 48000;
-      clip = { blob, duration, starts: timing(text, duration) };
+      );
+      const pcm = new Int16Array(await blob.slice(44).arrayBuffer());
+      signal.throwIfAborted();
+      const duration = pcm.length / 24000;
+      clip = {
+        blob,
+        duration,
+        starts: timing(text, duration, { pcm, transcript }),
+      };
       remember(key, clip);
-      if (precise) align(clip, text);
     }
     this.lengths[i] = clip.duration;
     return clip;
@@ -202,8 +214,9 @@ class Playback {
         }
       };
       if (this.playing) await el.play();
-      if (this.token === token && active === this && this.playing)
-        this.prefetch();
+      if (this.token !== token || active !== this) return;
+      this.emit();
+      if (this.playing) this.prefetch();
     } catch (e) {
       if (
         this.token === token &&

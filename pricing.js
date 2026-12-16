@@ -38,7 +38,7 @@ export function generationCost(
   );
 }
 
-export function estimate(stats, { model, precise, instructions = "" }) {
+export function estimate(stats, { model, instructions = "" }) {
   const rates = prices[model];
   if (!rates || !stats?.words) return null;
   const { words, chars, passages, scope } = stats;
@@ -49,7 +49,6 @@ export function estimate(stats, { model, precise, instructions = "" }) {
   // One assistant audio token per 50 ms, plus the transcript.
   const usd =
     (input * rates.input + text * rates.text + seconds * 20 * rates.audio) /
-      1e6 +
-    (precise ? (seconds / 60) * 0.006 : 0);
-  return { usd, words, scope, model, precise };
+    1e6;
+  return { usd, words, scope, model };
 }

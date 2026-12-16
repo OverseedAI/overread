@@ -10,7 +10,6 @@ const defaults = {
   voice: "marin",
   speed: 1,
   follow: true,
-  precise: false,
   remember: false,
   consent: false,
 };
@@ -22,7 +21,10 @@ const audio = (message) =>
 async function prefs() {
   const { settings } = await local.get("settings");
   const { instructions = "" } = await session.get("instructions");
-  return { ...defaults, ...settings, instructions };
+  const current = { ...defaults, instructions };
+  for (const k of Object.keys(defaults))
+    if (settings?.[k] !== undefined) current[k] = settings[k];
+  return current;
 }
 // Profile encryption protects against accidental disclosure, not access to the whole profile.
 async function vaultKey() {
@@ -60,8 +62,7 @@ async function save(v) {
     model: v.model,
     speed: Math.min(7, Math.max(0.75, +v.speed || 1)),
   };
-  for (const k of ["consent", "follow", "precise", "remember"])
-    settings[k] = !!v[k];
+  for (const k of ["consent", "follow", "remember"]) settings[k] = !!v[k];
   await audio({ action: "reset" }).catch(() => {});
 
   if (settings.remember && token) {
@@ -182,30 +183,6 @@ async function route(m, s) {
           voice: m.voice ?? p.voice,
         }),
       };
-    }
-    if (m.action === "align") {
-      const p = await prefs();
-      if (!p.consent || !p.precise) return {};
-      const form = new FormData();
-      form.append(
-        "file",
-        new Blob([Uint8Array.from(atob(m.data), (x) => x.charCodeAt(0))], {
-          type: "audio/wav",
-        }),
-        "clip.wav",
-      );
-      form.append("model", "whisper-1");
-      form.append("response_format", "verbose_json");
-      form.append("timestamp_granularities[]", "word");
-      const res = await fetch(
-        "https://api.openai.com/v1/audio/transcriptions",
-        {
-          method: "POST",
-          headers: { Authorization: "Bearer " + (await key()) },
-          body: form,
-        },
-      );
-      if (res.ok) return { words: (await res.json()).words };
     }
     return {};
   }

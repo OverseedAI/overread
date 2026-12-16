@@ -29,7 +29,7 @@ Only timestamps, amounts, word counts, audio duration and whether a clip was a p
 
 Overread looks for the main story using article markup, paragraph length, punctuation and link density. It keeps headings, lists and inline text while filtering common navigation, promotions, comments and related links. Select text first to read a specific passage, including text outside the detected article.
 
-The USD estimate uses [standard rates](https://developers.openai.com/api/docs/pricing), roughly 158 words per minute, four characters per text token, per-passage prompts, spoken output and optional Whisper tracking. Speed changes happen locally. Language, delivery, cache hits, retries and partial playback can change the final bill.
+The USD estimate uses [standard rates](https://developers.openai.com/api/docs/pricing), roughly 158 words per minute, four characters per text token, per-passage prompts, spoken output and the transcript. Speed changes happen locally. Language, delivery, cache hits, retries and partial playback can change the final bill.
 
 ## Playback
 
@@ -43,7 +43,7 @@ The player estimates duration until each passage arrives. Overread starts with a
 
 Changing the voice during playback regenerates the current passage and may incur additional charges. While paused, you can choose a new voice or move to another passage without requesting new audio until you press Play. Slow connections or high playback speeds may cause buffering. Audio is cached in memory up to 96 MiB. Stop playback before clearing the cache to discard active buffers. Chrome may discard the offscreen audio document after 30 seconds of silence, which loses cached clips. Resume then uses the last approximate position and may incur new charges.
 
-AI narration can misread, omit, or paraphrase text. Word positions are estimated locally by default. Optional precise tracking sends generated audio for paid Whisper word timestamps and falls back to estimates when unavailable or word counts differ. OpenAI has [scheduled retirement](https://developers.openai.com/api/docs/deprecations) of whisper-1 for February 26, 2027. Speech generation uses the [Realtime WebSocket API](https://developers.openai.com/api/docs/guides/voice-websockets), independent of that option.
+Overread estimates word positions on your device using pauses in the audio and the transcript that comes with [Realtime narration](https://developers.openai.com/api/docs/guides/voice-websockets). Highlighting and double-click seeking use the same timing. There is no second upload or transcription charge, even if you previously enabled precise tracking. Highlights can drift, especially if the narrator skips or changes words.
 
 ## Privacy and limits
 

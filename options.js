@@ -8,27 +8,19 @@ const modelChoices = document.querySelectorAll('input[name="model"]');
 const models = document.getElementById("form").elements.namedItem("model");
 
 function updatePrices() {
-  const precise = document.getElementById("precise").checked;
   const instructions = document.getElementById("instructions").value;
   const article = { words: 1000, chars: 6000, passages: 20 };
   for (const choice of modelChoices) {
     const cost = estimate(article, {
       model: choice.value,
-      precise,
       instructions,
     });
     choice.parentElement.querySelector(".price").textContent = cost
       ? "US$" + cost.usd.toFixed(2)
       : "Price unavailable";
   }
-  document.getElementById("estimate").textContent =
-    (precise
-      ? "Estimates include precise tracking. "
-      : "Prices are estimates. ") +
-    "Both models support all 10 voices and reading instructions.";
 }
-for (const id of ["precise", "instructions"])
-  document.getElementById(id).addEventListener("input", updatePrices);
+document.getElementById("instructions").addEventListener("input", updatePrices);
 updatePrices();
 
 function setupUsage() {
@@ -128,7 +120,6 @@ setupUsage();
     speed: $("speed"),
     speedOut: $("speed-out"),
     follow: $("follow"),
-    precise: $("precise"),
     consent: $("consent"),
     save: $("save"),
     msg: $("msg"),
@@ -225,7 +216,6 @@ setupUsage();
       els.speed.value = String(sp);
       setSpeedOut();
       els.follow.checked = o.follow !== false;
-      els.precise.checked = !!o.precise;
       updatePrices();
     });
   }
@@ -260,7 +250,6 @@ setupUsage();
       instructions: els.instructions.value.trim(),
       speed: parseFloat(els.speed.value) || 1,
       follow: els.follow.checked,
-      precise: els.precise.checked,
     };
     rpc({ action: "save", value: value }).then(function (r) {
       els.save.disabled = false;

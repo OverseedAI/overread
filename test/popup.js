@@ -18,7 +18,7 @@ async function waitUntil(description, check) {
 
 const dir = await mkdtemp(resolve(tmpdir(), "overread-popup-"));
 await cp(resolve("dist"), dir, { recursive: true });
-// Exercise the full launch path offline with a silent clip in the test copy.
+// Exercise the full launch path offline with synthetic PCM in the test copy.
 if (!process.env.OPENAI_API_KEY) {
   await cp(dir + "/realtime.js", dir + "/original.js");
   await writeFile(
@@ -35,7 +35,12 @@ if (!process.env.OPENAI_API_KEY) {
       signal.throwIfAborted();
       onFirstAudio?.();
       onUsage({ usd: 0.012, words: text.split(" ").length, seconds: 30 });
-      return {blob: wav([new Uint8Array(48000 * 30)])};
+      const pcm = new Int16Array(24000 * 30);
+      if (text === "Quiet evening. Morning returns.") {
+        pcm.fill(100, 0, 24000 * 6);
+        pcm.fill(100, 24000 * 21, 24000 * 28);
+      }
+      return {blob: wav([new Uint8Array(pcm.buffer)]), transcript: text};
     }
   `,
   );
@@ -59,7 +64,11 @@ const ctx = await chromium.launchPersistentContext("", {
   channel: "chromium",
   executablePath: process.env.CHROMIUM,
   headless: true,
-  args: ["--disable-extensions-except=" + dir, "--load-extension=" + dir],
+  args: [
+    "--mute-audio",
+    "--disable-extensions-except=" + dir,
+    "--load-extension=" + dir,
+  ],
 });
 ctx.setDefaultTimeout(8000);
 try {
@@ -191,9 +200,11 @@ try {
     "US$0.16\n/ 1,000 words",
     "US$0.53\n/ 1,000 words",
   ]);
-  await options.check("#precise");
-  assert.deepEqual(await prices.allTextContents(), ["US$0.20", "US$0.57"]);
-  await options.uncheck("#precise");
+  assert.equal(await options.locator("#precise").count(), 0);
+  assert.match(
+    await options.locator("label:has(#follow)").innerText(),
+    /on this device/,
+  );
   if (!process.env.OPENAI_API_KEY) {
     assert.equal(await options.innerText("#key-badge"), "This session");
     for (const width of [320, 390, 861, 1120]) {
@@ -460,6 +471,34 @@ try {
     });
     assert.equal(await requests(), before + 1);
     await player('[data-act="stop"]');
+    // Simulate an upgrade. A click on the first word after a long pause
+    // should seek directly to the new phrase with no transcription request.
+    await sw.evaluate(async () => {
+      const { settings } = await chrome.storage.local.get("settings");
+      await chrome.storage.local.set({
+        settings: { ...settings, precise: true },
+      });
+      globalThis.uploads = 0;
+      globalThis.fetch = async () => {
+        globalThis.uploads++;
+        throw Error("Unexpected network request in offline playback");
+      };
+    });
+    assert(!("precise" in (await saved())));
+    await article.evaluate(() => {
+      document.querySelector("article").innerHTML =
+        'Quiet evening. <span id="morning">Morning</span> returns.';
+    });
+    await icon();
+    await article.locator("#morning").dblclick();
+    await player('[data-act="toggle"]');
+    await waitForPlayback(true);
+    const afterPause = await inspect();
+    assert.equal(afterPause.word, 2);
+    assert(afterPause.elapsed >= 21 && afterPause.elapsed < 23);
+    assert.equal(await sw.evaluate(() => globalThis.uploads), 0);
+    await player('[data-act="stop"]');
+    await article.evaluate(() => getSelection().removeAllRanges());
     // A long reading should charge for the current passage and both
     // generated buffers, even when the listener stops during the first one.
     await article.evaluate(() => {
