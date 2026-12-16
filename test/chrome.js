@@ -29,6 +29,31 @@ try {
   );
   await p.goto(root + "options.html");
   await p.waitForTimeout(300);
+  const issuesUrl = "https://github.com/OverseedAI/overread/issues";
+  await ctx.route(/^https?:\/\/(?:[^/]+\.)?github\.com\//, (route) =>
+    route.fulfill({ contentType: "text/html", body: "GitHub issues fixture" }),
+  );
+  const feedback = p.getByRole("link", {
+    name: "Feedback & issues on GitHub",
+    exact: true,
+  });
+  await feedback.waitFor({ state: "visible", timeout: 3500 });
+  assert.equal(await feedback.getAttribute("href"), issuesUrl);
+  assert.equal(await feedback.getAttribute("target"), "_blank");
+  assert.equal(await feedback.getAttribute("rel"), "noopener noreferrer");
+  const key = p.locator("#key");
+  const originalKey = await key.inputValue();
+  await key.fill("sk-unsaved-feedback-test");
+  const [issuesTab] = await Promise.all([
+    ctx.waitForEvent("page", { timeout: 3500 }),
+    feedback.click({ timeout: 3500 }),
+  ]);
+  await issuesTab.waitForURL(issuesUrl, { timeout: 3500 });
+  assert.equal(p.url(), root + "options.html");
+  assert.equal(await key.inputValue(), "sk-unsaved-feedback-test");
+  await issuesTab.close();
+  await key.fill(originalKey);
+  console.log("Settings feedback link opens separately and preserves edits OK");
   if (await p.evaluate(() => CSS.supports("appearance", "base-select"))) {
     const voice = p.locator("#voice");
     const original = await voice.inputValue();

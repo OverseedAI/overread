@@ -63,13 +63,24 @@ body {
   display: none !important;
 }
 .masthead {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: 14px;
   margin-bottom: 18px;
 }
 .masthead img {
   border-radius: 12px;
+}
+.feedback {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  text-decoration: none;
+}
+.feedback svg {
+  color: var(--mute);
+  flex: none;
 }
 h1 {
   font-size: 26px;
@@ -517,6 +528,14 @@ input[type="range"] {
   font-size: 12px;
 }
 @media (max-width: 600px) {
+  .masthead {
+    grid-template-columns: auto 1fr;
+    row-gap: 10px;
+  }
+  .feedback {
+    grid-column: 2;
+    justify-self: start;
+  }
   .actions {
     flex-wrap: wrap;
   }
