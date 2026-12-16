@@ -145,7 +145,7 @@
             src="lookout.mp3"
             preload="none"
             controls
-            aria-label="The Lookout, narrated with a Kokoro AI voice"
+            aria-label="The Lookout, read by Marin, an AI voice from OpenAI"
           ></audio>
           <div class="player" role="group" aria-label="Sample playback" hidden>
             <button type="button" class="play" aria-label="Play sample">
@@ -179,7 +179,7 @@
                     </linearGradient>
                   </defs>
                   <path
-                    d="M2 5.5v13M6 3.5v17M10 4.5v15M14 3v18M18 4v16M22 5.5v13M26 6v12M30 4.5v15M34 7.5v9M38 6v12M42 10.5v3M46 11v2M50 3v18M54 3v18M58 6.5v11M62 8v8M66 4.5v15M70 5v14M74 5v14M78 7.5v9M82 9.5v5M86 11v2M90 11v2M94 11v2M98 5v14M102 3.5v17M106 2v20M110 3v18M114 3.5v17M118 4v16M122 4.5v15M126 6v12M130 6v12M134 5v14M138 4v16M142 4v16M146 8.5v7M150 6.5v11M154 6v12M158 6.5v11M162 5.5v13M166 7v10M170 10.5v3M174 6v12M178 1v22M182 3v18M186 4v16M190 6v12M194 5.5v13M198 5.5v13M202 5.5v13M206 6.5v11M210 9v6M214 9v6M218 10.5v3M222 11v2M226 11v2M230 7.5v9M234 1.5v21M238 3.5v17M242 5.5v13M246 7.5v9M250 5v14M254 4.5v15M258 5.5v13M262 6v12M266 6v12M270 8v8M274 10v4M278 11v2M282 11v2"
+                    d="M2 8v8M6 5v14M10 5.5v13M14 3.5v17M18 3.5v17M22 6v12M26 5v14M30 7v10M34 4.5v15M38 6.5v11M42 7.5v9M46 11v2M50 11v2M54 4.5v15M58 4v16M62 8.5v7M66 7.5v9M70 5.5v13M74 3v18M78 6v12M82 7v10M86 6.5v11M90 8.5v7M94 10.5v3M98 11v2M102 11v2M106 5.5v13M110 3.5v17M114 1.5v21M118 2v20M122 3.5v17M126 4.5v15M130 5.5v13M134 4.5v15M138 4.5v15M142 9v6M146 11v2M150 6v12M154 6v12M158 4.5v15M162 5v14M166 11v2M170 11v2M174 3v18M178 2.5v19M182 4.5v15M186 3.5v17M190 4v16M194 5.5v13M198 6v12M202 7.5v9M206 8.5v7M210 11v2M214 11v2M218 11v2M222 4v16M226 3.5v17M230 5v14M234 7v10M238 10v4M242 6v12M246 4v16M250 6.5v11M254 4v16M258 3v18M262 4v16M266 5v14M270 5v14M274 7.5v9M278 11v2M282 11v2"
                     stroke-width="2.2"
                     stroke-linecap="round"
                     stroke="url(#progress)"
@@ -188,7 +188,7 @@
                 <input
                   type="range"
                   min="0"
-                  max="12.5"
+                  max="12.4"
                   step="0.01"
                   value="0"
                   aria-label="Sample position"
@@ -205,8 +205,8 @@
             </select>
           </div>
           <figcaption>
-            <span class="hint" hidden>Click a word to start there.</span> Demo
-            voice by Kokoro.
+            <span class="hint" hidden>Click a word to start there.</span> AI
+            narration by Marin.
           </figcaption>
         </figure>
       </div>
@@ -323,8 +323,9 @@
           <details id="cost">
             <summary>How much does it cost?</summary>
             <p>
-              Overread is free. OpenAI bills your API account for the audio you
-              generate, including previews. API billing is
+              Overread and the sample on this page are free. OpenAI bills your
+              API account for audio you generate in the extension, including
+              voice previews. API billing is
               <a href="https://help.openai.com/en/articles/8156019"
                 >separate from your ChatGPT subscription</a
               >.
@@ -362,11 +363,16 @@
           <details>
             <summary>Which voice am I hearing in the sample?</summary>
             <p>
-              The page plays a short recording made with
-              <a href="https://huggingface.co/hexgrad/Kokoro-82M">Kokoro</a> to
-              demonstrate highlighting and seeking. It’s free to replay. In the
-              extension, use <strong>Preview voice</strong> to hear OpenAI
-              voices such as Marin and Cedar. Those previews use API credits.
+              You’re hearing Marin, Overread’s default AI voice. We recorded
+              “The Lookout” with OpenAI’s
+              <a
+                href="https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini"
+                >Realtime 2.1 mini</a
+              >. You can replay it here without an API key.
+            </p>
+            <p>
+              To try other voices, choose <strong>Preview voice</strong> in
+              Overread’s settings. Those previews use your OpenAI credits.
             </p>
           </details>
           <details>

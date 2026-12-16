@@ -34,12 +34,34 @@ test("landing page", async (t) => {
       await page.waitForFunction(
         () => document.querySelector("audio").readyState >= 1,
       );
+      const sample = page.locator("figure.demo");
+      assert.match(
+        await sample.locator("figcaption").innerText(),
+        /AI narration by Marin/,
+      );
+      assert.match(
+        await sample.locator("audio").getAttribute("aria-label"),
+        /Marin/,
+      );
       const slider = page.getByRole("slider", { name: "Sample position" });
       await slider.press("ArrowRight");
       await page.waitForFunction(() => {
         const audio = document.querySelector("audio");
         return audio.paused && !audio.seeking && audio.currentTime > 0.15;
       });
+      // Leave the last word highlighted through Marin's sentence breaks.
+      for (const [at, word] of [
+        [4.4, "gold."],
+        [4.7, "A"],
+        [9.4, "something."],
+        [9.7, "For"],
+      ]) {
+        await slider.fill(String(at));
+        assert.equal(
+          await page.locator("#passage .current").textContent(),
+          word,
+        );
+      }
       await page.getByText("nothing", { exact: true }).click();
       await page.waitForFunction(() => {
         const audio = document.querySelector("audio");
