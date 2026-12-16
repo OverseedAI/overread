@@ -120,7 +120,7 @@ async function launch(tab, prepare = false) {
   try {
     await chrome.scripting.executeScript({
       target: { tabId: tab.id },
-      files: ["player.js", "content.js"],
+      files: ["player.js", "article.js", "content.js"],
     });
     return await chrome.tabs.sendMessage(
       tab.id,

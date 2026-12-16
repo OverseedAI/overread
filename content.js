@@ -28,50 +28,27 @@
       selection.rangeCount && !selection.isCollapsed
         ? selection.getRangeAt(0)
         : null;
-    const root = selected
-      ? document.body
-      : reader
-        ? document.querySelector("#document")
-        : document.querySelector('article,[itemprop="articleBody"]') ||
-          document.querySelector('main,[role="main"]') ||
-          document.body;
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const root = reader ? document.querySelector("#document") : document.body;
+    const blocks = globalThis.overreadBlocks(root, selected, reader);
     const result = [];
-    let node,
-      part = [],
+    let part = [],
       size = 0;
     const flush = () => {
       if (part.length) result.push(part);
       part = [];
       size = 0;
     };
-    while ((node = walker.nextNode())) {
-      const parent = node.parentElement;
-      if (reader && parent?.matches("p[data-read]") && size > 60) flush();
-      if (
-        !node.data.trim() ||
-        !parent ||
-        !parent.checkVisibility({ visibilityProperty: true }) ||
-        parent.closest(
-          "script,style,textarea,input,button,select,noscript,[hidden]",
-        )
-      )
-        continue;
-      if (
-        selected
-          ? !selected.intersectsNode(node)
-          : reader
-            ? !parent.closest("[data-read]")
-            : parent.closest(
-                "nav,footer,aside,figcaption,dialog,[aria-hidden=true],[role=navigation],form,[contenteditable=true],.advertisement,.newsletter,.cookie-banner",
-              )
-      )
-        continue;
-      const start =
-        selected?.startContainer === node ? selected.startOffset : 0;
-      const end =
-        selected?.endContainer === node ? selected.endOffset : node.length;
-      for (const m of node.data.slice(start, end).matchAll(/\S+/gu)) {
+    for (const { el, text, runs } of blocks) {
+      if (reader && el.matches("p[data-read]") && size > 60) flush();
+      // A single word may span several inline nodes, e.g. "Over<em>read</em>."
+      // Tokenize the rendered line once and map both ends back into the page.
+      let i = 0;
+      for (const m of text.matchAll(/\S+/gu)) {
+        const end = m.index + m[0].length;
+        while (runs[i + 1]?.offset <= m.index) i++;
+        const first = runs[i];
+        while (runs[i + 1]?.offset < end) i++;
+        const last = runs[i];
         if (
           size > 440 ||
           (!result.length &&
@@ -80,7 +57,13 @@
           (size > 220 && /[.!?]["’”)]?$/.test(part.at(-1).text))
         )
           flush();
-        part.push({ node, start: m.index + start, text: m[0] });
+        part.push({
+          node: first.node,
+          start: first.start + m.index - first.offset,
+          endNode: last.node,
+          end: last.start + end - last.offset,
+          text: m[0],
+        });
         size += m[0].length + 1;
       }
     }
@@ -111,8 +94,16 @@
   function wordRange(w) {
     const range = new Range();
     range.setStart(w.node, w.start);
-    range.setEnd(w.node, w.start + w.text.length);
+    range.setEnd(w.endNode, w.end);
     return range;
+  }
+  function onPage(w) {
+    return (
+      w?.node.isConnected &&
+      w.endNode.isConnected &&
+      w.start <= w.node.length &&
+      w.end <= w.endNode.length
+    );
   }
   function scrollParent(node) {
     for (
@@ -173,14 +164,7 @@
     last = state;
     update(state);
     const w = parts[state.index]?.[state.word];
-    if (
-      !state.follow ||
-      state.ended ||
-      state.error ||
-      !w ||
-      !w.node.isConnected ||
-      w.start + w.text.length > w.node.length
-    ) {
+    if (!state.follow || state.ended || state.error || !onPage(w)) {
       if (highlighted) CSS.highlights.delete("overread-word");
       highlighted = null;
       return;
@@ -196,11 +180,16 @@
     const point = document.caretRangeFromPoint(e.clientX, e.clientY);
     if (!point) return;
     for (const [index, group] of parts.entries()) {
-      const word = group.findIndex(
-        (w) =>
-          w.node === point.startContainer &&
-          point.startOffset >= w.start &&
-          point.startOffset <= w.start + w.text.length,
+      const word = group.findIndex((w) =>
+        w.node === w.endNode
+          ? w.node === point.startContainer &&
+            point.startOffset >= w.start &&
+            point.startOffset <= w.end
+          : onPage(w) &&
+            wordRange(w).isPointInRange(
+              point.startContainer,
+              point.startOffset,
+            ),
       );
       if (word !== -1) {
         control("word", { index, word });

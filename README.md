@@ -13,7 +13,11 @@ A standalone Manifest V3 extension for listening to articles, selected text, pas
 
 Choose a voice and model in Settings, review sharing and click **Preview voice** before saving. The sample uses a fixed sentence and the current delivery instructions. Generating a sample uses API credits. The Settings tab keeps up to 20 samples in memory for free replay.
 
-The floating player estimates one complete reading of the article, selection or reader document locally. No page text goes to OpenAI for an estimate. The USD estimate uses [standard rates](https://developers.openai.com/api/docs/pricing), roughly 158 words per minute, four characters per text token, per-passage prompts, spoken output and optional Whisper tracking. Speed changes happen locally. Language, delivery, cache hits, retries and partial playback can change the final bill.
+The floating player shows a word count and estimated price for one complete reading of the detected article, selection or document. Both use the text queued for narration. No page text goes to OpenAI for an estimate.
+
+Overread looks for the main story using article markup, paragraph length, punctuation and link density. It keeps headings, lists and inline text while filtering common navigation, promotions, comments and related links. Select text first to read a specific passage, including text outside the detected article.
+
+The USD estimate uses [standard rates](https://developers.openai.com/api/docs/pricing), roughly 158 words per minute, four characters per text token, per-passage prompts, spoken output and optional Whisper tracking. Speed changes happen locally. Language, delivery, cache hits, retries and partial playback can change the final bill.
 
 ## Playback
 
@@ -39,6 +43,7 @@ AI narration can misread, omit, or paraphrase text. Word positions are estimated
 ## Verification
 
 - `docker compose run --rm test` runs offline unit tests.
+- `node test/article.js` checks extraction, selections, word counts and highlighting on offline article fixtures.
 - `node test/player.js` runs offline Chromium checks for player layout, menus, seeking and recovery at narrow, short and desktop sizes.
 - After building, `node test/popup.js` tests the toolbar action and floating player against a synthetic article and `node test/chrome.js` runs an isolated Chromium extension test. Set CHROMIUM to a Chrome for Testing executable if Playwright's matching browser is unavailable. Only the test copy gets access to the synthetic fixture origin.
 - With OPENAI_API_KEY set, both browser tests use paid Realtime narration. `node test/live.js` separately checks the spoken transcript against a fixed sample and incurs API charges.

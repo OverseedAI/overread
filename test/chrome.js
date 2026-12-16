@@ -59,7 +59,7 @@ try {
     const target = { tabId: tab.id };
     await chrome.scripting.executeScript({
       target,
-      files: ["player.js", "content.js"],
+      files: ["player.js", "article.js", "content.js"],
     });
     const [result] = await chrome.scripting.executeScript({
       target,
@@ -97,6 +97,16 @@ try {
     console.log(await r.innerText("#status"));
     throw e;
   });
+  const documentEstimate = () =>
+    r.evaluate(async () => {
+      await globalThis.startOverread(true);
+      const host = document.querySelector("[data-overread-player]");
+      const root = chrome.dom.openOrClosedShadowRoot(host);
+      const line = root.querySelector("[data-cost]").textContent;
+      root.querySelector('[data-act="stop"]').click();
+      return line;
+    });
+  assert.match(await documentEstimate(), /7 words · document/);
   await r.click("#pen");
   const box = await r.locator("canvas").first().boundingBox();
   await r.mouse.move(box.x + 100, box.y + 100);
@@ -110,7 +120,14 @@ try {
   await r.click("#download");
   const file = await downloading;
   assert.equal(await file.failure(), null);
-  console.log("PDF text, pen, undo, redo and export OK");
+  await r.goto(root + "reader.html?text");
+  await r.fill(
+    "#paste",
+    "A short first paragraph.\n\nAnother paragraph below.",
+  );
+  await r.click("#show-text");
+  assert.match(await documentEstimate(), /7 words · document/);
+  console.log("PDF and pasted text counts, pen, undo, redo and export OK");
   if (process.env.OPENAI_API_KEY) {
     const tab = ctx.waitForEvent("page", { timeout: 5000 });
     await p.fill(
