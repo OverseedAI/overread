@@ -1,5 +1,7 @@
 # Overread
 
+[Listen to a sample and see the installation guide](https://overread.overseed.ai/)
+
 A standalone Manifest V3 extension for listening to articles, selected text, pasted passages and text-based PDFs. Narration goes directly to OpenAI Realtime using your API project. No Overread server or account.
 
 ## Install
@@ -56,6 +58,7 @@ Overread estimates word positions on your device using pauses in the audio and t
 
 ## Verification
 
+- `node test/site.js` checks the public landing page in Chromium. Only files in `site/` on `main` are published to [overread.overseed.ai](https://overread.overseed.ai/). When cutting a release, update the ZIP link and version on the page.
 - `docker compose run --rm test` runs offline unit tests.
 - `node test/article.js` checks extraction, selections, word counts and highlighting on offline article fixtures.
 - `node test/player.js` runs offline Chromium checks for player layout, menus, seeking and recovery at narrow, short and desktop sizes.
