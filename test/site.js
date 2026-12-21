@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import manifest from "../manifest.json" with { type: "json" };
 
 const siteUrl = new URL("../site/index.html", import.meta.url).href;
 const projectUrl = "https://github.com/OverseedAI/overread";
-const zip = `${projectUrl}/releases/download/v${manifest.version}/overread-${manifest.version}.zip`;
+const storeUrl =
+  "https://chromewebstore.google.com/detail/overread/nolcpkcebbjddbpdompppbmojdfflegl";
 
 test("landing page", async (t) => {
   const browser = await chromium.launch({
@@ -97,12 +97,12 @@ test("landing page", async (t) => {
       assert.ok(await heading.isVisible(), "a named heading is visible");
       assert.match(await heading.innerText(), /\S/);
 
-      for (const href of [
-        "#install",
-        `${projectUrl}/releases/latest`,
-        projectUrl,
-        zip,
-      ]) {
+      for (const selector of [".hero .download", "#install .release"]) {
+        const link = page.locator(selector);
+        assert.ok(await link.isVisible());
+        assert.equal(await link.getAttribute("href"), storeUrl);
+      }
+      for (const href of ["#install", projectUrl]) {
         const link = page
           .getByRole("link")
           .and(page.locator(`a[href="${href}"]:visible`))
